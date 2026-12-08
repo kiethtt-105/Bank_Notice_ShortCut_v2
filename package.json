@@ -1,0 +1,13 @@
+{
+  "name": "bank-notice",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "1.6.0",
+    "postgres": "3.4.10"
+  },
+  "scripts": {
+    "dev": "node --watch dev.js",
+    "env": "vercel env pull .env.local"
+  }
+}

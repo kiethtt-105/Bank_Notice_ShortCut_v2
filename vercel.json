@@ -1,0 +1,19 @@
+{
+  "functions": {
+    "api/handler.js": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:fn",
+      "destination": "/api/handler?fn=:fn"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 20 * * *"
+    }
+  ]
+}

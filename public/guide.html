@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="vi" data-theme="dark"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#121a2e">
+<title>Hướng dẫn cài đặt Bank Notice</title>
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style id="base">
+*{box-sizing:border-box}
+:root{
+  --bg:#f4f5f9;--surface:#fff;--raise:#f8f9fc;--sunk:#eef0f6;--side:#fff;
+  --line:#e3e6ef;--line2:#cdd2e0;--ink:#12151f;--mut:#566079;--dim:#8891a7;
+  --pri:#5b63f0;--pri-d:#4a52de;--on-pri:#fff;
+  --soft:color-mix(in srgb,var(--pri) 12%,var(--surface));--ring:color-mix(in srgb,var(--pri) 30%,transparent);
+  --in:#0f9f63;--in-bg:color-mix(in srgb,var(--in) 13%,var(--surface));
+  --out:#dc3c55;--out-bg:color-mix(in srgb,var(--out) 12%,var(--surface));
+  --warn:#b7791f;--warn-bg:#fdf0da;
+  --r:16px;--r2:12px;--shadow:0 1px 2px rgba(18,21,31,.05),0 8px 24px rgba(18,21,31,.06);--pop:0 24px 70px rgba(18,21,31,.28);
+  --nav:288px;--inv-bg:#12151f;--inv-fg:#fff;color-scheme:light}
+:root[data-theme=dark]{
+  --bg:#121a2e;--surface:#1c2539;--raise:#263047;--sunk:#151d31;--side:#101729;
+  --line:#2c364f;--line2:#3d4866;--ink:#eef1fb;--mut:#bcc4da;--dim:#939db8;
+  --pri:#6a5cf6;--pri-d:#7d71ff;--head:#cdd5ff;
+  --in:#34d399;--out:#fb6f84;--warn:#f5b04a;--warn-bg:#33270f;
+  --shadow:0 10px 30px rgba(5,8,18,.28);--pop:0 24px 70px rgba(0,0,0,.6);--inv-bg:#eef1fb;--inv-fg:#101729;color-scheme:dark}
+
+html{font-size:17px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased;min-height:100dvh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;border:0;background:none;padding:0}
+button:disabled{opacity:.5;cursor:default}
+h1,h2,h3,p{margin:0}
+a{color:inherit}
+.hide{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ico{width:1.15rem;height:1.15rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.mark{display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 80%,#fff),var(--pri));position:relative;flex:none}
+.mark::before{content:'';position:absolute;left:8px;right:8px;top:9px;height:14px;border-radius:3px;background:#fff}
+.mark::after{content:'';position:absolute;left:8px;right:8px;top:13px;height:3px;background:var(--pri)}
+.mark.lg{width:56px;height:56px;border-radius:17px}
+.mark.lg::before{left:14px;right:14px;top:16px;height:24px;border-radius:5px}
+.mark.lg::after{left:14px;right:14px;top:23px;height:5px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);font-weight:600;font-size:var(--fs-md);white-space:nowrap;transition:background .15s,border-color .15s,color .15s;text-decoration:none}
+.btn:hover:not(:disabled){border-color:var(--pri);color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.btn.pri:hover:not(:disabled){background:var(--pri-d);border-color:var(--pri-d);color:var(--on-pri)}
+.card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.card{padding:18px;display:grid;gap:16px;align-content:start}
+body{line-height:1.6}
+.card{border-radius:20px}
+.btn{padding:11px 18px;border-radius:12px}
+.copy{font-size:var(--fs-sm);color:var(--dim);line-height:1.5;text-align:center;padding:10px 8px 2px}
+</style>
+<style>
+html{font-size:17px;scroll-behavior:smooth;scroll-padding-top:88px}
+body{background:radial-gradient(900px 420px at 80% -80px,color-mix(in srgb,var(--pri) 16%,transparent),transparent),var(--bg)}
+.gh{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.gh-i{max-width:1240px;margin:0 auto;padding:12px clamp(16px,2.4vw,36px);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gh-b{display:flex;align-items:center;gap:12px;font-size:var(--fs-lg)}.gh-b b{font-weight:700}.gh-b em{font-style:normal;color:var(--dim);font-size:var(--fs-md);padding-left:12px;border-left:1px solid var(--line2)}
+.gw{max-width:1240px;margin:0 auto;padding:28px clamp(16px,2.4vw,36px) 72px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:32px;align-items:start}
+.gn{position:sticky;top:84px;display:grid;gap:2px;background:var(--side);border:1px solid var(--line);border-radius:14px;padding:10px}
+.gn a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:500;font-size:var(--fs-md);transition:background .15s,color .15s}
+.gn a i{font-style:normal;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:var(--fs-xs);font-weight:700;background:var(--raise);color:var(--dim)}
+.gn a:hover{background:var(--raise);color:var(--ink)}
+.gn a.on{background:color-mix(in srgb,var(--pri) 14%,var(--surface));color:var(--ink);font-weight:600}
+.gn a.on i{background:var(--pri);color:var(--on-pri)}
+.gm{display:grid;gap:20px;min-width:0;max-width:860px}
+.hero{padding:6px 2px 10px}
+.hero h1{font-size:var(--fs-3xl);font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.hero p{color:var(--mut);margin-top:10px;font-size:var(--fs-lg);line-height:1.7;max-width:62ch}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:22px}
+.fn{padding:11px 16px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);font-weight:600;font-size:var(--fs-md)}
+.fn.p{border-color:color-mix(in srgb,var(--pri) 55%,transparent);background:color-mix(in srgb,var(--pri) 14%,var(--surface))}
+.fa{color:var(--dim);font-size:var(--fs-xl)}
+.fc{display:grid;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chips span{padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--mut);font-size:var(--fs-sm);font-weight:500}
+.gs{padding:26px 28px;gap:16px;scroll-margin-top:88px}
+.gs>*{margin:0;min-width:0}
+.sh{display:flex;align-items:center;gap:14px}
+.sh h2{font-size:var(--fs-xl);font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.num{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--pri) 18%,var(--surface));color:var(--pri-d);font-weight:700;font-size:var(--fs-lg)}
+.gs h3{font-size:var(--fs-lg);font-weight:700;margin-top:6px}
+.gs p,.gs li{line-height:1.75;color:var(--mut)}
+.gs p b,.gs li b,.gs td b{color:var(--ink);font-weight:600}
+.gs a{color:var(--pri-d)}
+.gs ol{list-style:none;counter-reset:s;padding:0;display:grid;gap:12px}
+.gs ol li{counter-increment:s;position:relative;padding-left:42px;min-height:28px}
+.gs ol li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--pri-d);font-size:var(--fs-sm);font-weight:700}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em;background:var(--sunk);border:1px solid var(--line);padding:1px 7px;border-radius:7px;color:var(--ink);overflow-wrap:anywhere}
+pre{position:relative;margin:0;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:44px 18px 16px;overflow:auto;line-height:1.65}
+pre code{background:none;border:0;padding:0;font-size:var(--fs-md);overflow-wrap:normal}
+pre button{position:absolute;top:9px;right:9px;padding:3px 13px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--mut);font-size:var(--fs-xs);font-weight:600}
+pre button:hover{color:var(--pri);border-color:var(--pri)}
+.note{display:flex;gap:12px;padding:14px 16px;border-radius:12px;background:var(--warn-bg);border-left:3px solid var(--warn)}
+.note>b{color:var(--warn);flex:none}
+.note p{color:var(--ink);line-height:1.65;margin:0}
+.tb{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:var(--fs-xs);font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--line)}
+td{color:var(--mut);line-height:1.65}
+td:first-child{color:var(--ink);font-weight:500;white-space:nowrap}
+.gf{text-align:center;padding-top:10px}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shots a{display:block;border:1px solid var(--line2);border-radius:16px;overflow:hidden;background:#000;line-height:0}
+.shots img{display:block;width:100%;height:auto}
+@media(max-width:900px){
+.shots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:72%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.shots::-webkit-scrollbar{display:none}
+.shots a{scroll-snap-align:center}
+.gw{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}
+.gn{top:62px;z-index:10;display:flex;overflow-x:auto;scrollbar-width:none;padding:6px;gap:4px}
+.gn::-webkit-scrollbar{display:none}
+.gn a{white-space:nowrap;padding:7px 12px}
+.gh-b em{display:none}
+.gs{padding:20px 18px}
+.hero h1{font-size:var(--fs-2xl)}
+td:first-child{white-space:normal}
+}
+</style></head>
+<body>
+<header class="gh"><div class="gh-i">
+  <div class="gh-b"><span class="mark" aria-hidden="true"></span><b>Bank Notice</b><em>Hướng dẫn</em></div>
+  <a class="btn pri" href="/">Mở ứng dụng</a>
+</div></header>
+
+<div class="gw">
+<nav class="gn" id="gn" aria-label="Mục lục">
+  <a href="#s1"><i>1</i>Chuẩn bị</a>
+  <a href="#s2"><i>2</i>Đưa code lên GitHub</a>
+  <a href="#s3"><i>3</i>Tạo database</a>
+  <a href="#s4"><i>4</i>Deploy lên Vercel</a>
+  <a href="#s5"><i>5</i>Biến môi trường</a>
+  <a href="#s6"><i>6</i>Nối Telegram</a>
+  <a href="#s7"><i>7</i>Cài điện thoại</a>
+  <a href="#van-hanh"><i>★</i>Vận hành</a>
+  <a href="#loi"><i>!</i>Gặp lỗi</a>
+</nav>
+
+<main class="gm">
+<section class="hero">
+  <h1>Hướng dẫn cài đặt</h1>
+  <p>Nhận thông báo biến động số dư từ điện thoại, lưu vào database, gửi sang Telegram và xem lại trên web.</p>
+  <div class="flow" aria-label="Luồng hoạt động">
+    <span class="fn">Điện thoại</span><span class="fa">→</span>
+    <span class="fn p">Web trên Vercel</span><span class="fa">→</span>
+    <span class="fc"><span class="fn">Database</span><span class="fn">Telegram · menu lọc</span><span class="fn">Trang web · xem, tìm, thống kê</span></span>
+  </div>
+  <div class="chips"><span>Mất khoảng 15 phút</span><span>Chuẩn bị</span><span>GitHub</span><span>Database</span><span>Vercel</span><span>Telegram</span><span>Điện thoại</span></div>
+</section>
+
+<section class="card gs" id="s1">
+  <div class="sh"><span class="num">1</span><h2>Chuẩn bị</h2></div>
+  <div class="tb"><table>
+    <thead><tr><th>Cần có</th><th>Dùng để</th></tr></thead>
+    <tbody>
+      <tr><td>Tài khoản GitHub</td><td>Lưu code</td></tr>
+      <tr><td>Tài khoản Vercel</td><td>Chạy web</td></tr>
+      <tr><td>Database Postgres (Supabase hoặc Neon)</td><td>Lưu giao dịch</td></tr>
+      <tr><td>Bot Telegram</td><td>Nhắn <code>@BotFather</code>, gõ <code>/newbot</code>, lưu lại token</td></tr>
+      <tr><td>Khóa Gemini (không bắt buộc)</td><td>Đọc các mẫu thông báo lạ và ghép logo ngân hàng, lấy ở Google AI Studio</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card gs" id="s2">
+  <div class="sh"><span class="num">2</span><h2>Đưa code lên GitHub</h2></div>
+  <div class="note"><b>Lưu ý</b><p>Kiểm tra <code>.gitignore</code> có dòng <code>.env.local</code> trước khi đẩy, để không lộ mật khẩu.</p></div>
+  <p>Tạo một repository trống, rồi chạy trong thư mục dự án:</p>
+  <pre><code>git init
+git add .
+git commit -m "first commit"
+git remote add origin https://github.com/&lt;tên-bạn&gt;/&lt;tên-repo&gt;.git
+git branch -M main
+git push -u origin main</code></pre>
+</section>
+
+<section class="card gs" id="s3">
+  <div class="sh"><span class="num">3</span><h2>Tạo database</h2></div>
+  <p>Tạo project trên Supabase hoặc Neon, rồi copy <b>Connection string</b> (Supabase: chọn <b>Transaction pooler</b>). Bảng được tạo tự động ở lần chạy đầu.</p>
+  <p>Nếu mật khẩu có <code>#</code> hoặc <code>@</code>, đổi thành <code>%23</code> và <code>%40</code> trong chuỗi kết nối.</p>
+</section>
+
+<section class="card gs" id="s4">
+  <div class="sh"><span class="num">4</span><h2>Deploy lên Vercel</h2></div>
+  <ol>
+    <li>Chọn <b>Add New → Project</b>, chọn repository vừa đẩy.</li>
+    <li>Ở <b>Framework Preset</b>, chọn <b>Other</b>.</li>
+    <li>Nhập các biến ở bước 5 vào <b>Environment Variables</b>.</li>
+    <li>Bấm <b>Deploy</b>.</li>
+  </ol>
+</section>
+
+<section class="card gs" id="s5">
+  <div class="sh"><span class="num">5</span><h2>Biến môi trường</h2></div>
+  <h3>Bắt buộc</h3>
+  <div class="tb"><table>
+    <thead><tr><th>Tên biến</th><th>Giá trị</th></tr></thead>
+    <tbody>
+      <tr><td><code>DATABASE_URL</code></td><td>Chuỗi kết nối ở bước 3 (cũng nhận <code>POSTGRES_URL</code>)</td></tr>
+      <tr><td><code>ADMIN_PASSWORD</code></td><td>Mật khẩu đăng nhập web</td></tr>
+      <tr><td><code>INGEST_KEY</code></td><td>Chuỗi dài, ngẫu nhiên cho điện thoại. Nhiều máy có thể dùng nhiều khóa, cách nhau bằng dấu phẩy</td></tr>
+      <tr><td><code>TELEGRAM_BOT_TOKEN</code></td><td>Token từ BotFather</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Nên có</h3>
+  <div class="tb"><table>
+    <thead><tr><th>Tên biến</th><th>Giá trị</th></tr></thead>
+    <tbody>
+      <tr><td><code>AI_API_KEY</code></td><td>Khóa Gemini (cũng nhận <code>GEMINI_API_KEY</code>). Dùng để đọc mẫu thông báo lạ và ghép logo ngân hàng</td></tr>
+      <tr><td><code>SESSION_SECRET</code></td><td>Chuỗi ngẫu nhiên bảo vệ phiên đăng nhập. Đổi giá trị này hoặc <code>ADMIN_PASSWORD</code> sẽ đăng xuất mọi phiên</td></tr>
+      <tr><td><code>CRON_SECRET</code></td><td>Chuỗi ngẫu nhiên, cần cho việc dọn dẹp mỗi đêm</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Tùy chọn</h3>
+  <div class="tb"><table>
+    <thead><tr><th>Tên biến</th><th>Giá trị</th></tr></thead>
+    <tbody>
+      <tr><td><code>TELEGRAM_CHAT_ID</code></td><td>Chat ID mặc định, dùng khi Cài đặt để trống. Nhiều ID cách nhau bằng dấu phẩy</td></tr>
+      <tr><td><code>RETENTION_DAYS</code></td><td>Tự xóa dữ liệu cũ hơn số ngày này. Bỏ trống là giữ mãi</td></tr>
+      <tr><td><code>DB_LIMIT_MB</code></td><td>Dung lượng database, để hiện thanh dung lượng</td></tr>
+      <tr><td><code>DB_SSL</code></td><td><code>off</code> nếu database không dùng SSL</td></tr>
+      <tr><td><code>AI_MODEL</code>, <code>AI_BASE_URL</code></td><td>Đổi model hoặc nhà cung cấp AI</td></tr>
+      <tr><td><code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code></td><td>Hiện giao dịch mới tức thì</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><b>Lưu ý</b><p>Thêm hoặc sửa biến xong phải vào <b>Deployments → Redeploy</b> thì mới có tác dụng.</p></div>
+</section>
+
+<section class="card gs" id="s6">
+  <div class="sh"><span class="num">6</span><h2>Nối Telegram</h2></div>
+  <p>Mở <code>https://&lt;tên-project&gt;.vercel.app</code> và đăng nhập bằng <code>ADMIN_PASSWORD</code> (ô tên đăng nhập điền gì cũng được). Sau đó:</p>
+  <ol>
+    <li>Vào <b>Cài đặt → Telegram</b>, bấm <b>Cài menu bot</b>.</li>
+    <li>Nhắn bất kỳ cho bot. Bot trả lời kèm Chat ID.</li>
+    <li>Dán vào ô <b>Chat ID</b> rồi bấm <b>Lưu</b>. ID nhóm bắt đầu bằng dấu <code>-</code>.</li>
+    <li>Bấm <b>Gửi tin thử</b>.</li>
+  </ol>
+  <h3>Lọc giao dịch ngay trong Telegram</h3>
+  <div class="tb"><table>
+    <thead><tr><th>Gõ</th><th>Kết quả</th></tr></thead>
+    <tbody>
+      <tr><td><code>vào hôm qua</code></td><td>Tiền vào hôm qua</td></tr>
+      <tr><td><code>ra tháng này trên 500k</code></td><td>Tiền ra tháng này, từ 500.000 ₫</td></tr>
+      <tr><td><code>techcombank 30 ngày</code></td><td>Một ngân hàng trong 30 ngày</td></tr>
+      <tr><td><code>từ 1/12 đến 5/12 tiền nhà</code></td><td>Khoảng ngày kèm từ khóa</td></tr>
+      <tr><td><code>"nguyen van a"</code></td><td>Tìm nguyên văn</td></tr>
+    </tbody>
+  </table></div>
+  <p>Lệnh có sẵn: <code>/menu</code>, <code>/homnay</code>, <code>/homqua</code>, <code>/tuan</code>, <code>/thang</code>, <code>/help</code>.</p>
+</section>
+
+<section class="card gs" id="s7">
+  <div class="sh"><span class="num">7</span><h2>Cài điện thoại</h2></div>
+  <h3>iPhone: tự động hóa trong Phím tắt</h3>
+  <div class="note"><b>Yêu cầu</b><p>iOS 27 trở lên. Các bản cũ hơn không có trình kích hoạt thông báo.</p></div>
+  <ol>
+    <li>Mở <b>Phím tắt</b>, tạo tự động hóa mới, chọn <b>Khi tôi nhận được thông báo từ</b>.</li>
+    <li>Chọn các app cần theo dõi, ví dụ Techcombank, VCB Digibank, MoMo, VPBank NEO, MyVIB.</li>
+    <li>Thêm tác vụ <b>Lấy nội dung của URL</b>, nhập <code>https://&lt;tên-project&gt;.vercel.app/api/ingest</code>.</li>
+    <li>Mở rộng tác vụ, đặt <b>Phương thức</b> là <code>POST</code>.</li>
+    <li>Ở <b>Tiêu đề</b>, thêm <code>x-api-key</code> với giá trị là khóa <code>INGEST_KEY</code> của bạn.</li>
+    <li>Ở <b>Yêu cầu nội dung</b>, chọn <code>JSON</code> và thêm ba trường văn bản theo bảng dưới.</li>
+    <li>Kiểm tra tự động hóa được đặt chạy ngay, không cần hỏi trước.</li>
+  </ol>
+  <div class="shots">
+    <a href="/guide/shortcut-1.webp" target="_blank" rel="noopener"><img src="/guide/shortcut-1.webp" alt="Màn hình Tự động hóa trong Phím tắt" width="640" height="1387" loading="lazy"></a>
+    <a href="/guide/shortcut-2.webp" target="_blank" rel="noopener"><img src="/guide/shortcut-2.webp" alt="Tự động hóa Khi tôi nhận được thông báo từ các app ngân hàng, tác vụ Lấy nội dung của URL" width="640" height="1387" loading="lazy"></a>
+    <a href="/guide/shortcut-3.webp" target="_blank" rel="noopener"><img src="/guide/shortcut-3.webp" alt="Tác vụ Lấy nội dung của URL: phương thức POST, tiêu đề x-api-key, nội dung JSON title, body, device" width="640" height="1387" loading="lazy"></a>
+  </div>
+  <div class="tb"><table>
+    <thead><tr><th>Trường</th><th>Chọn biến từ thông báo</th></tr></thead>
+    <tbody>
+      <tr><td><code>title</code></td><td>Tiêu đề</td></tr>
+      <tr><td><code>body</code></td><td>Nội dung</td></tr>
+      <tr><td><code>device</code></td><td>Ứng dụng</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tên app trong <code>device</code> cũng được dùng làm tên ngân hàng, nên không cần thêm trường <code>bank</code>.</p>
+  <h3>Android hoặc công cụ khác</h3>
+  <p>Dùng Tasker hoặc MacroDroid gửi POST đến cùng địa chỉ, kèm header <code>x-api-key</code>. Nội dung JSON cần <code>text</code>, <code>body</code> hoặc <code>title</code>; nên có <code>bank</code>.</p>
+  <h3>Gửi thử</h3>
+  <pre><code>curl -X POST "https://&lt;tên-project&gt;.vercel.app/api/ingest" \
+  -H "x-api-key: &lt;INGEST_KEY&gt;" \
+  -H "content-type: application/json" \
+  -d '{"bank":"Test","text":"+ VND 10,000 Tài khoản: 123456 Số dư: VND 50,000 test"}'</code></pre>
+  <p><code>"ok":true</code> là giao dịch đã được lưu. Mã OTP và quảng cáo được bỏ qua; tin không đọc được nằm ở tab <b>Chưa đọc được</b>. Cả hai trường hợp này trả về <code>"ok":false</code>.</p>
+</section>
+
+<section class="card gs" id="van-hanh">
+  <div class="sh"><span class="num">★</span><h2>Vận hành</h2></div>
+  <p><b>Dọn dẹp mỗi đêm.</b> Lúc 3 giờ sáng (giờ Việt Nam), hệ thống đọc lại tin chưa đọc được và xóa dữ liệu quá hạn. Cần <code>CRON_SECRET</code>. Gói miễn phí của Vercel chỉ cho chạy mỗi ngày một lần, đừng đặt lịch dày hơn trong <code>vercel.json</code>.</p>
+  <p><b>Logo ngân hàng.</b> Khi có giao dịch từ một ngân hàng mới, AI ghép tên ứng dụng với danh sách ngân hàng của VietQR và lưu kết quả vào bảng <code>bn_logo</code>. Logo hiện trên web, và trên Telegram từ giao dịch thứ hai của ngân hàng đó. Ví điện tử không có trong VietQR sẽ không có logo. Muốn ghép lại một ngân hàng, xóa dòng của nó trong <code>bn_logo</code> rồi mở lại web. Cần <code>AI_API_KEY</code>.</p>
+  <p><b>Cập nhật code.</b> Vercel tự deploy sau mỗi lần đẩy:</p>
+  <pre><code>git add .
+git commit -m "mô tả thay đổi"
+git push</code></pre>
+  <p><b>Chạy trên máy.</b> Copy <code>.env.example</code> thành <code>.env.local</code>, điền giá trị, chạy <code>node dev.js</code>, mở cổng 3000.</p>
+</section>
+
+<section class="card gs" id="loi">
+  <div class="sh"><span class="num">!</span><h2>Gặp lỗi</h2></div>
+  <div class="tb"><table>
+    <thead><tr><th>Hiện tượng</th><th>Cách xử lý</th></tr></thead>
+    <tbody>
+      <tr><td>Sai mật khẩu</td><td>Kiểm tra <code>ADMIN_PASSWORD</code> và Redeploy. Sai 5 lần bị khóa 15 phút</td></tr>
+      <tr><td>Máy chủ lỗi, HTTP 500</td><td>Xem <b>Logs</b> trên Vercel, thường do <code>DATABASE_URL</code> thiếu hoặc sai</td></tr>
+      <tr><td>Không kết nối được database</td><td>Dùng chuỗi pooler, mã hóa ký tự đặc biệt, thử <code>DB_SSL=off</code> nếu database không có SSL</td></tr>
+      <tr><td>Điện thoại bị báo 401</td><td><code>x-api-key</code> không khớp <code>INGEST_KEY</code></td></tr>
+      <tr><td>Telegram không có tin</td><td>Bấm <b>Kiểm tra bot</b>, xem lại Chat ID và công tắc <b>Gửi tin khi có giao dịch</b></td></tr>
+      <tr><td>Tin cứ ở "Chưa đọc được"</td><td>Kiểm tra <code>AI_API_KEY</code>, xem lỗi AI trong Logs</td></tr>
+      <tr><td>Ngân hàng không có logo</td><td>Kiểm tra <code>AI_API_KEY</code>, tìm dòng <code>[logo]</code> hoặc <code>[ai:logo]</code> trong Logs. Xóa dòng của ngân hàng đó trong <code>bn_logo</code> để ghép lại</td></tr>
+      <tr><td>Không dọn dẹp ban đêm</td><td>Thiếu <code>CRON_SECRET</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer class="copy gf">By Huynh Tran Tuan Kiet · © 2026 · Bảo lưu mọi quyền</footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('pre').forEach(p=>{const t=p.innerText,b=document.createElement('button');b.textContent='Sao chép';b.type='button';
+b.onclick=()=>navigator.clipboard.writeText(t).then(()=>{b.textContent='Đã chép';setTimeout(()=>b.textContent='Sao chép',1500)},()=>b.textContent='Không chép được');p.append(b)});
+const links=[...document.querySelectorAll('#gn a')],secs=links.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
+function spy(){let k=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=140)k=i});
+if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)k=secs.length-1;
+links.forEach((a,i)=>a.classList.toggle('on',i==k));
+const on=links[k];if(on&&getComputedStyle(document.getElementById('gn')).display=='flex')on.scrollIntoView({block:'nearest',inline:'center'})}
+addEventListener('scroll',spy,{passive:true});addEventListener('resize',spy);spy();
+</script>
+</body></html>
