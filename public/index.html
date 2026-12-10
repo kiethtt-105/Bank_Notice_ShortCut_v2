@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="vi" data-theme="dark"><head><meta charset="utf-8">
+<script>try{if(JSON.parse(localStorage.getItem("bn_prefs3")||"{}").theme==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#121a2e">
 <title>Bank Notice</title>
-<style id="bootcss">#login,#app{display:none!important}</style>
-<script>setTimeout(function(){var b=document.getElementById("bootcss");if(b)b.remove()},6000)</script>
+<style id="bootcss">#login,#app{display:none!important}#splash{display:grid!important}</style>
+<script>setTimeout(function(){var b=document.getElementById("bootcss");if(b)b.remove();var s=document.getElementById("splash");if(s)s.remove()},6000)</script>
 <link rel="icon" href="/icons/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -22,6 +23,7 @@
 <script>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
 </head><body class="priv">
+<div id="splash" aria-hidden="true"><span class="mark lg"></span><i></i></div>
 
 <div id="login">
   <div class="lg-art"><span class="mark lg" aria-hidden="true"></span><b>Bank Notice</b></div>
@@ -46,10 +48,11 @@
       <button class="nv on" data-dir="" data-ic="list"><span>Tất cả</span><kbd>1</kbd></button>
       <button class="nv" data-dir="in" data-ic="in"><span>Tiền vào</span><kbd>2</kbd></button>
       <button class="nv" data-dir="out" data-ic="out"><span>Tiền ra</span><kbd>3</kbd></button>
+      <button class="nv" data-logged="no" data-ic="circle"><span>Chưa ghi thu chi</span><em class="badge pri hide" id="unln"></em></button>
       <div class="ng">Ngân hàng</div>
       <div id="nv_banks"></div>
       <div class="ng">Quản lý</div>
-      <button class="nv" data-tab="fail" data-ic="alert"><span>Chưa đọc được</span><em class="badge hide" id="failn"></em><kbd>4</kbd></button>
+      <button class="nv" data-tab="fail" data-ic="bell"><span>Thông báo</span><em class="badge hide" id="failn"></em><kbd>4</kbd></button>
       <button class="nv" data-set="tg" data-ic="send"><span>Telegram</span><kbd>5</kbd></button>
       <button class="nv" data-set="tpl" data-ic="doc"><span>Mẫu tin nhắn</span><kbd>6</kbd></button>
       <button class="nv" data-set="store" data-ic="db"><span>Lưu trữ</span><kbd>7</kbd></button>
@@ -70,7 +73,9 @@
       <div class="tools">
         <button class="ib2" id="refresh" data-ic="refresh" aria-label="Tải lại" title="Tải lại (R)"></button>
         <button class="ib2" id="notif"><i></i><span class="sr"></span></button>
+        <button class="ib2" id="snd"><i></i><span class="sr"></span></button>
         <button class="ib2" id="bell"><i></i><span class="sr"></span></button>
+        <button class="ib2" id="theme"><i></i><span class="sr"></span></button>
         <button class="ib2" id="moret" aria-label="Thêm" aria-haspopup="true" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
         <button class="ib2 kbd" id="kbd" data-ic="kbd" aria-label="Phím tắt" title="Phím tắt (?)"></button>
         <button class="ib2 hide" id="install"><i></i><span class="sr"></span></button>
@@ -90,13 +95,13 @@
 
       <div class="stats">
         <div class="stat hero">
-          <span class="sl">Chênh lệch hôm nay</span><i class="sic net" data-ic="wallet"></i>
+          <span class="sl">Chênh lệch</span><i class="sic net" data-ic="wallet"></i>
           <b class="sv sens" id="net">–</b>
           <em id="net2"></em>
           <svg class="spark sens" id="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="mchips">
-            <div class="mchip in"><i class="sic in" data-ic="in"></i><div><span class="sl">Vào hôm nay</span><b class="sv in sens" id="si">–</b><em id="si2"></em></div></div>
-            <div class="mchip out"><i class="sic out" data-ic="out"></i><div><span class="sl">Ra hôm nay</span><b class="sv out sens" id="so">–</b><em id="so2"></em></div></div>
+            <div class="mchip in"><i class="sic in" data-ic="in"></i><div><span class="sl">Tiền vào</span><b class="sv in sens" id="si">–</b><em id="si2"></em></div></div>
+            <div class="mchip out"><i class="sic out" data-ic="out"></i><div><span class="sl">Tiền ra</span><b class="sv out sens" id="so">–</b><em id="so2"></em></div></div>
           </div>
         </div>
         <div class="stat"><span class="sl">Tháng này</span><i class="sic mo" data-ic="cal"></i><b class="sv" id="mo">–</b><em class="sens" id="mo2"></em></div>
@@ -134,9 +139,10 @@
     </section>
 
     <section id="fail" class="page hide">
-      <div class="ph"><div><h1>Chưa đọc được</h1></div></div>
+      <div class="ph"><div><h1>Thông báo</h1></div></div>
       <div class="card ftool">
         <div class="tiles" id="t_fail"></div>
+        <div class="tiles" id="t_failb"></div>
         <div class="row">
           <span class="fmsg" id="fail_msg"></span>
           <button class="btn pri" id="fail_all" data-ic="refresh">Thử đọc lại tất cả</button>
@@ -154,7 +160,6 @@
           <div class="card">
             <div class="ch"><h2>Telegram</h2><span class="pill" id="tgenv"></span></div>
             <button type="button" class="swrow" role="switch" data-k="tg_enabled"><span>Gửi tin khi có giao dịch</span><i class="sw"></i></button>
-            <div class="fl"><span>Chat ID</span><div id="tg_chat"></div></div>
             <div class="fl"><span>Hiện trong tin nhắn</span><div class="tiles" id="t_show"></div></div>
           </div>
           <div class="card">
@@ -207,13 +212,22 @@
 <aside class="dr" id="dr" role="dialog" aria-modal="true" aria-label="Chi tiết giao dịch"></aside>
 <div class="mask" id="ov"></div>
 <div id="dlg"></div>
+<div class="selbar" id="selbar" role="toolbar" aria-label="Thao tác hàng loạt">
+  <button class="ib2" id="sel_x" data-ic="x" aria-label="Bỏ chọn" title="Bỏ chọn (Esc)"></button>
+  <b id="selcount"></b>
+  <button class="btn sm ghost" id="sel_all" data-ic="list" title="Chọn tất cả đang hiện">Tất cả</button>
+  <button class="btn sm" id="sel_on" data-ic="check" title="Đánh dấu đã ghi">Đã ghi</button>
+  <button class="btn sm" id="sel_off" data-ic="circle" title="Bỏ đánh dấu">Bỏ ghi</button>
+  <button class="btn sm" id="sel_csv" data-ic="download" title="Xuất CSV">CSV</button>
+  <button class="btn sm danger" id="sel_del" data-ic="trash" title="Xóa">Xóa</button>
+</div>
 <div id="toasts" role="status" aria-live="polite"></div>
 
 <nav class="dock hide" id="dock" aria-label="Điều hướng nhanh">
   <button type="button" class="dk" data-go="[data-dir='']"><svg class="ico" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Tất cả</span></button>
   <button type="button" class="dk" data-go="[data-dir='in']"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 8v9H8"/></svg><span>Vào</span></button>
   <button type="button" class="dk" data-go="[data-dir='out']"><svg class="ico" viewBox="0 0 24 24"><path d="M17 17L7 7M8 16V7h9"/></svg><span>Ra</span></button>
-  <button type="button" class="dk" data-go="[data-tab='fail']"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span>Chưa đọc</span><em class="badge hide" id="dkfail"></em></button>
+  <button type="button" class="dk" data-go="[data-tab='fail']"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>Thông báo</span><em class="badge hide" id="dkfail"></em></button>
   <button type="button" class="dk" data-go="[data-set]" data-set-group="1"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Cài đặt</span></button>
 </nav>
 <script>
@@ -242,7 +256,7 @@
 (function(){
   var btn=document.getElementById('moret'),menu=document.getElementById('tmenu');
   if(!btn||!menu)return;
-  var items=[['refresh','Tải lại'],['notif','Thông báo'],['bell','Âm báo'],['kbd','Phím tắt'],['install','Cài ứng dụng']];
+  var items=[['refresh','Tải lại'],['theme','Giao diện'],['notif','Thông báo'],['snd','Âm thanh nút'],['bell','Âm báo'],['kbd','Phím tắt'],['install','Cài ứng dụng']];
   function label(o,d){var sr=o.querySelector('.sr'),t=(sr&&sr.textContent.trim())||o.getAttribute('aria-label')||o.getAttribute('title')||d;return t.replace(/\s*\(.\)\s*$/,'');}
   function vis(o){return o&&!o.classList.contains('hide');}
   function build(){
@@ -269,11 +283,21 @@
 (function(){
   var q=document.getElementById('q'),sug=document.getElementById('sug'),top=document.querySelector('.top'),fr=document.getElementById('frow'),se=document.getElementById('fsent');
   if(!q||!sug)return;
-  function topH(){var h=top?top.getBoundingClientRect().height:62;document.documentElement.style.setProperty('--topH',Math.round(h)+'px');return h;}
-  topH();addEventListener('resize',topH);
-  if(window.IntersectionObserver&&se&&fr){
-    new IntersectionObserver(function(en){var e=en[0];fr.classList.toggle('stuck',!e.isIntersecting&&e.boundingClientRect.top<0);},{rootMargin:'-'+Math.round(topH())+'px 0px 0px 0px',threshold:0}).observe(se);
+  var root=document.documentElement,io=null;
+  function mk(){
+    if(!window.IntersectionObserver||!se||!fr)return;
+    if(io)io.disconnect();
+    io=new IntersectionObserver(function(en){var e=en[0];fr.classList.toggle('stuck',!e.isIntersecting&&e.boundingClientRect.top<0);},{rootMargin:'-'+(parseInt(root.style.getPropertyValue('--topH'))||62)+'px 0px 0px 0px',threshold:0});
+    io.observe(se);
   }
+  function hs(){
+    var a=top?Math.round(top.getBoundingClientRect().height):0,b=fr?Math.round(fr.getBoundingClientRect().height):0;
+    if(a&&a!==parseInt(root.style.getPropertyValue('--topH'))){root.style.setProperty('--topH',a+'px');mk();}
+    if(b)root.style.setProperty('--frH',b+'px');
+  }
+  hs();addEventListener('resize',hs);
+  if(window.ResizeObserver){var ro=new ResizeObserver(hs);if(top)ro.observe(top);if(fr)ro.observe(fr);}
+  mk();
   function banks(){try{return typeof BL!=='undefined'&&BL.length?BL:[];}catch(e){return [];}}
   function list(){
     var b=banks(),o=[['Tiền vào hôm qua','vào hôm qua'],['Tiền ra tháng này, từ 500k','ra tháng này trên 500k']];

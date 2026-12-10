@@ -1,4 +1,4 @@
-const V = 'bn-v10';
+const V = 'bn-v11';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

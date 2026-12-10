@@ -6,4 +6,6 @@ vercel.env
 
 .vercel
 .env*
-!.env.example
+Client_ID_758897322484-or7f6bnq8gq1.txt
+Client.txt
+.env*

@@ -7,7 +7,7 @@
     "postgres": "3.4.10"
   },
   "scripts": {
-    "dev": "node --watch dev.js",
+    "dev": "node --watch scripts/dev.js",
     "env": "vercel env pull .env.local"
   }
 }

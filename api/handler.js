@@ -1,6 +1,6 @@
-import { sql, init, getCfg, auth, cookieSid, keyOk, keyAny, makeSession, SESSION_SEC, DEFAULT_CFG, smartParse, maskOtp, telegram, render, chatIds, dayTotals, learnTpl, touchTpl, aiKey, warn, realtime, notify, vietqrBanks, resolveLogo, logoMap } from './_core.js';
-import { handleUpdate, setupBot, tgSecret, announceBank } from './_tgmenu.js';
-import { parseQuery, whereTx, bankList } from './_filter.js';
+import { sql, init, getCfg, auth, cookieSid, keyOk, keyAny, makeSession, SESSION_SEC, DEFAULT_CFG, smartParse, maskOtp, telegram, render, chatIds, dayTotals, learnTpl, touchTpl, aiKey, warn, realtime, notify, vietqrBanks, resolveLogo, logoMap, reparse } from '../lib/core.js';
+import { handleUpdate, setupBot, tgSecret, announceBank } from '../lib/tgmenu.js';
+import { parseQuery, whereTx, bankList, dropBanks } from '../lib/filter.js';
 
 const safe = (s) => { try { return JSON.parse(s); } catch { return { text: s }; } };
 const bodyOf = (req) => (typeof req.body === 'string' ? safe(req.body) : req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {});
@@ -49,8 +49,15 @@ async function storeTx({ bank, device, full, p, at = null }) {
   const [tx] = await sql`insert into bn_tx(bank,account,amount,dir,balance,content,raw,device,created_at)
     values(${bank}::text, ${p.account}::text, ${p.amount}::bigint, ${p.dir}::text, ${p.balance}::bigint, ${p.content}::text, ${full}::text, ${device}::text, coalesce(${at}::timestamptz, now()))
     returning *`;
+  dropBanks();
   return tx;
 }
+
+let _idx;
+const ensureIdx = () => (_idx ??= (async () => {
+  await sql`create index if not exists bn_tx_unlogged on bn_tx(id) where not logged`;
+  await sql`create index if not exists bn_tx_bank_id on bn_tx(bank, id desc)`;
+})().catch(warn('index')));
 
 const saveMsg = async (bank, device, full, kind, why) => {
   const raw = maskOtp(full);
@@ -80,6 +87,10 @@ async function deliver(cfg, tx) {
 let _wu;
 const getWaitUntil = () => (_wu ??= import('@vercel/functions').then((m) => m.waitUntil).catch((e) => { console.error('[waitUntil] không nạp được @vercel/functions:', e?.message || e); return null; }));
 
+const CHAT_APPS = /^(telegram|telegram x|telegram web|zalo|messenger|facebook|whatsapp|signal|discord|slack|viber|line|skype|teams|microsoft teams|messages|tin nhắn|imessage|mail|gmail|outlook|bank notice)$/i;
+const ECHO = [/#Tien(Vao|Ra)\b/, /📊\s*Trong ngày/, /(TIỀN VÀO|TIỀN RA)[^\n]{0,80}\n?[^\n]{0,120}#\d+/, /🟢\s*\+[\d.]+\s*₫\s*🔴\s*−[\d.]+\s*₫/];
+const noParse = (bank, text) => (ECHO.some((r) => r.test(text)) ? 'tin của bot Bank Notice' : CHAT_APPS.test(String(bank || '').trim()) ? 'thông báo ứng dụng' : null);
+
 const joinParts = (...parts) => parts.reduce((acc, s) => {
   if (!s || acc.includes(s)) return acc;
   return s.includes(acc) ? s : (acc + ' ' + s).trim();
@@ -106,6 +117,9 @@ async function ingest(req, res) {
     if (wu) wu(job()); else await job();
   };
   const skip = async (why) => { await saveMsg(bank, device, full, 'skip', why); return res.status(200).json({ ok: false, reason: 'not a transaction' }); };
+
+  const np = noParse(bank, full);
+  if (np) return skip(np);
 
   const seen = await sql`select why from bn_fail where md5(raw)=md5(${full}) and bank=${bank} and kind='skip' limit 1`;
   if (seen.length) return skip(seen[0].why);
@@ -147,6 +161,15 @@ async function transactions(req, res) {
       where (${f}='' or created_at >= (nullif(${f},'')::date)::timestamp at time zone ${TZ}) group by 1,2,3`;
     return res.json({ rows });
   }
+  ensureIdx();
+  if (req.query.sync) {
+    const after = Math.max(0, +req.query.after || 0), lim = Math.min(Math.max(+req.query.limit || 2000, 1), 5000);
+    const [rows, tot] = await Promise.all([
+      sql`select id,created_at,bank,account,amount,dir,balance,content,raw,tg,device,logged from bn_tx where id > ${after}::bigint order by id asc limit ${lim}`,
+      sql`select count(*)::int as n from bn_tx`,
+    ]);
+    return res.json({ rows, n: tot[0].n, more: rows.length === lim, env: { telegram: !!process.env.TELEGRAM_BOT_TOKEN } });
+  }
   await retain().catch((e) => console.error('[retain]', e));
   const banks = await bankList();
   const q = parseQuery(req.query.q || '', banks);
@@ -156,27 +179,15 @@ async function transactions(req, res) {
     from: q.from || (DATE.test(req.query.from) ? req.query.from : ''),
     to: q.to || (DATE.test(req.query.to) ? req.query.to : ''),
     min: q.min, max: q.max, text: q.text,
+    logged: q.logged || (req.query.logged === 'no' ? 'no' : ''),
   };
   const limit = Math.min(Math.max(+req.query.limit || 50, 1), 500);
   const offset = Math.max(+req.query.offset || 0, 0);
 
   const [rows, found, s] = await Promise.all([
     sql`select id,created_at,bank,account,amount,dir,balance,content,raw,tg,device,logged from bn_tx where ${whereTx(f)} order by id desc limit ${limit + 1} offset ${offset}`,
-    Object.values(f).some(Boolean)
-      ? sql`select count(*)::int as n, coalesce(sum(amount) filter(where dir='in'),0)::bigint as i, coalesce(sum(amount) filter(where dir='out'),0)::bigint as o from bn_tx where ${whereTx(f)}`
-      : [null],
-    sql`select
-        coalesce(sum(amount) filter(where dir='in' and created_at >= d),0)::bigint as in_today,
-        coalesce(sum(amount) filter(where dir='out' and created_at >= d),0)::bigint as out_today,
-        count(*) filter(where created_at >= d)::int as n_today,
-        count(*) filter(where dir='in' and created_at >= d)::int as n_in_today,
-        count(*) filter(where dir='out' and created_at >= d)::int as n_out_today,
-        coalesce(sum(amount) filter(where dir='in'),0)::bigint as in_week,
-        coalesce(sum(amount) filter(where dir='out'),0)::bigint as out_week,
-        count(*)::int as n_week,
-        (select count(*) from bn_fail where kind='fail')::int as n_fail
-      from bn_tx, lateral (select date_trunc('day', now() at time zone ${TZ}) at time zone ${TZ} as d) x
-      where created_at >= d - interval '6 days'`,
+    sql`select count(*)::int as n, count(*) filter(where dir='in')::int as n_in, count(*) filter(where dir='out')::int as n_out, coalesce(sum(amount) filter(where dir='in'),0)::bigint as i, coalesce(sum(amount) filter(where dir='out'),0)::bigint as o from bn_tx where ${whereTx(f)}`,
+    sql`select (select count(*) from bn_fail where kind='fail')::int as n_fail, (select count(*) from bn_tx where not logged)::int as n_unlogged`,
   ]);
   const has_more = rows.length > limit;
   if (has_more) rows.pop();
@@ -243,6 +254,13 @@ async function notifyTest(req, res) {
     const r = await sql`select * from bn_tx where id=${+b.id}`;
     if (!r.length) return res.status(404).json({ error: 'not found' });
     tx = r[0];
+    if (b.reparse) {
+      const p = await reparse(tx.raw, tx.bank);
+      if (!p) return res.status(422).json({ error: 'AI chưa đọc lại được, giữ nguyên giao dịch cũ' });
+      [tx] = await sql`update bn_tx set amount=${p.amount}::bigint, dir=${p.dir}::text, balance=${p.balance}::bigint, account=${p.account}::text, content=${p.content}::text where id=${tx.id} returning *`;
+      await notify();
+      return res.json({ tx });
+    }
   }
   const { text, ...tg } = await telegram(cfg, tx, { force: true });
   if (b.id) await sql`update bn_tx set tg=${J(tg)}::text::jsonb where id=${tx.id}`;
@@ -309,10 +327,10 @@ async function purge(req, res) {
     catch (e) { return res.status(500).json({ error: 'VACUUM thất bại: ' + String(e.message || e) }); }
   }
   if (what === 'fail') {
-    const kind = ['fail', 'skip'].includes(b.kind) ? b.kind : '';
+    const kind = ['fail', 'skip'].includes(b.kind) ? b.kind : '', bank = String(b.bank || '').slice(0, 100);
     return out(dry
-      ? await sql`select count(*)::int as n from bn_fail where (${kind}='' or kind=${kind})`
-      : await sql`with d as (delete from bn_fail where (${kind}='' or kind=${kind}) returning 1) select count(*)::int as n from d`);
+      ? await sql`select count(*)::int as n from bn_fail where (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank})`
+      : await sql`with d as (delete from bn_fail where (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank}) returning 1) select count(*)::int as n from d`);
   }
   if (what === 'login') return out(dry
     ? await sql`select count(*)::int as n from bn_login where until is null or until <= now()`
@@ -353,6 +371,8 @@ async function tgSetup(req, res) {
 }
 
 async function retryOne(cfg, f) {
+  const np = noParse(f.bank, f.raw);
+  if (np) { await sql`update bn_fail set kind='skip', why=${np}, claimed_at=null where id=${f.id}`; return { ok: false, id: f.id, skip: true, why: np }; }
   const claim = await sql`update bn_fail set claimed_at=now(), tries=tries+1 where id=${f.id} and (claimed_at is null or claimed_at < now() - interval '40 seconds') returning id`;
   if (!claim.length) return { ok: false, id: f.id, error: 'đang được đọc' };
   const s = await smartParse(f.raw, f.bank, { ...cfg, ai: true });
@@ -376,12 +396,14 @@ async function fails(req, res) {
   const ai = !!aiKey();
   const pick = (k) => (['fail', 'skip'].includes(k) ? k : '');
   if (req.method === 'GET') {
-    const kind = pick(req.query.kind);
-    const [rows, n] = await Promise.all([
-      sql`select id,created_at,bank,device,raw,kind,why from bn_fail where (${kind}='' or kind=${kind}) order by id desc limit 100`,
+    const kind = pick(req.query.kind), bank = String(req.query.bank || '').slice(0, 100);
+    const [rows, n, banks, tot] = await Promise.all([
+      sql`select id,created_at,bank,device,raw,kind,why from bn_fail where (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank}) order by id desc limit 100`,
       sql`select count(*)::int as all, count(*) filter (where kind='fail')::int as fail, count(*) filter (where kind='skip')::int as skip from bn_fail`,
+      sql`select bank, count(*)::int as n from bn_fail where (${kind}='' or kind=${kind}) group by bank order by n desc, bank`,
+      sql`select count(*)::int as n from bn_fail where (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank})`,
     ]);
-    return res.json({ rows, counts: n[0], total: n[0][kind || 'all'], ai });
+    return res.json({ rows, counts: n[0], total: tot[0].n, banks, ai });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
   const b = bodyOf(req);
@@ -390,9 +412,9 @@ async function fails(req, res) {
     return res.json({ deleted: r[0].n });
   }
   if (b.action === 'retry') {
-    const cfg = await getCfg(), kind = b.all && !pick(b.kind) ? 'fail' : pick(b.kind), after = +b.after || 0, t0 = Date.now();
+    const cfg = await getCfg(), kind = b.all && !pick(b.kind) ? 'fail' : pick(b.kind), bank = String(b.bank || '').slice(0, 100), after = +b.after || 0, t0 = Date.now();
     const list = b.all
-      ? await sql`select * from bn_fail where id > ${after}::bigint and (${kind}='' or kind=${kind}) order by id asc limit 5`
+      ? await sql`select * from bn_fail where id > ${after}::bigint and (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank}) order by id asc limit 5`
       : await sql`select * from bn_fail where id=${+b.id || 0}`;
     if (!list.length && !b.all) return res.status(404).json({ error: 'Tin này không còn trong danh sách' });
     const results = [];
@@ -402,7 +424,7 @@ async function fails(req, res) {
       results.push(await retryOne(cfg, f).catch((e) => ({ ok: false, id: f.id, error: String(e.message || e) })));
       next = Number(f.id);
     }
-    const more = b.all && list.length ? (await sql`select 1 from bn_fail where id > ${next}::bigint and (${kind}='' or kind=${kind}) limit 1`).length > 0 : false;
+    const more = b.all && list.length ? (await sql`select 1 from bn_fail where id > ${next}::bigint and (${kind}='' or kind=${kind}) and (${bank}='' or bank=${bank}) limit 1`).length > 0 : false;
     return res.json({ results, saved: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, next, more, ai });
   }
   return res.status(400).json({ error: 'action không hợp lệ' });
@@ -413,6 +435,13 @@ async function mark(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
   await init();
   const b = bodyOf(req), id = Number(b.id);
+  if (Array.isArray(b.ids)) {
+    const ids = [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+    if (!ids.length) return res.status(400).json({ error: 'thiếu id' });
+    const r = await sql`update bn_tx set logged=${b.logged === true}::boolean where id in (select x::bigint from jsonb_array_elements_text(${J(ids)}::text::jsonb) x) returning id`;
+    res.setHeader('cache-control', 'no-store');
+    return res.json({ ok: true, n: r.length, logged: b.logged === true });
+  }
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'thiếu id' });
   const r = await sql`update bn_tx set logged=${b.logged === true}::boolean where id=${id}::bigint returning id, logged`;
   if (!r.length) return res.status(404).json({ error: 'Giao dịch không còn tồn tại' });

@@ -302,7 +302,7 @@ git push -u origin main</code></pre>
   <pre><code>git add .
 git commit -m "mô tả thay đổi"
 git push</code></pre>
-  <p><b>Chạy trên máy.</b> Copy <code>.env.example</code> thành <code>.env.local</code>, điền giá trị, chạy <code>node dev.js</code>, mở cổng 3000.</p>
+  <p><b>Chạy trên máy.</b> Copy <code>.env.example</code> thành <code>.env.local</code>, điền giá trị, chạy <code>npm run dev</code>, mở cổng 3000.</p>
 </section>
 
 <section class="card gs" id="loi">
@@ -326,8 +326,7 @@ git push</code></pre>
 </main>
 </div>
 
-<script>
-document.querySelectorAll('pre').forEach(p=>{const t=p.innerText,b=document.createElement('button');b.textContent='Sao chép';b.type='button';
+<script>document.querySelectorAll('pre').forEach(p=>{const t=p.innerText,b=document.createElement('button');b.textContent='Sao chép';b.type='button';
 b.onclick=()=>navigator.clipboard.writeText(t).then(()=>{b.textContent='Đã chép';setTimeout(()=>b.textContent='Sao chép',1500)},()=>b.textContent='Không chép được');p.append(b)});
 const links=[...document.querySelectorAll('#gn a')],secs=links.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
 function spy(){let k=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=140)k=i});

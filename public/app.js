@@ -24,13 +24,15 @@ function swap(fn, kind) {
   try { t = document.startViewTransition(() => { fn(); }); } catch { root.classList.remove(cls); vtBusy = false; return fn(); }
   t.finished.catch(() => {}).finally(() => { root.classList.remove(cls); vtBusy = false; });
 }
-const paintSwap = (fn) => { if (vtNext) { vtNext = false; swap(fn, 'list'); } else fn(); };
+const paintSwap = (fn) => { vtNext = false; fn(); };
 
 const IC = {
   in: '<path d="M17 7 7 17M17 17H7V7"/>', out: '<path d="M7 17 17 7M7 7h10v10"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   'eye-off': '<path d="M17.9 17.9A10 10 0 0 1 12 19C5.5 19 2 12 2 12a18 18 0 0 1 5.1-5.9M9.9 5.1A9 9 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M1 1l22 22M14.1 14.1a3 3 0 1 1-4.2-4.2"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mute: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
   'bell-off': '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.4 4.6.9 6M17 17H3s3-2 3-9c0-.8.1-1.5.4-2.2M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -71,7 +73,7 @@ const IC = {
 const ic = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
 
-const P = { priv: false, sound: false, notif: false, range: 0, sset: 'tg', cspan: 7 };
+const P = { priv: false, sound: false, notif: false, range: 0, sset: 'tg', cspan: 7, theme: 'dark' };
 try { Object.assign(P, JSON.parse(localStorage.getItem('bn_prefs3') || '{}')); } catch {}
 P.priv = true;
 const savePrefs = () => { try { localStorage.setItem('bn_prefs3', JSON.stringify({ ...P, priv: true })); } catch {} };
@@ -79,7 +81,8 @@ const savePrefs = () => { try { localStorage.setItem('bn_prefs3', JSON.stringify
 const BANK_HUES = [210, 270, 30, 185, 310, 48, 240, 15];
 const bcol = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return `hsl(${BANK_HUES[h % BANK_HUES.length]} 62% 52%)`; };
 
-let BANKS = [], LMAP = {};
+let BANKS = [], LMAP = {}, logosNet = false;
+const logoPending = (bank) => !logosNet && !!lk(bank) && !(bank in LMAP) && !logoOf(bank);
 const logoCache = new Map(), badLogos = new Set();
 const lk = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
 function logoOf(bank) {
@@ -112,8 +115,10 @@ async function loadBanks() {
   if (c?.map) { useLogos(c.list, c.map); if (Object.keys(c.map).length && Date.now() - c.at < 6e5) return; }
   try {
     const j = await api('/api/banks'), list = j.banks || [];
+    logosNet = true;
     if (list.length) { cache.set('logos2', { at: Date.now(), list, map: j.map || {} }); useLogos(list, j.map); }
-  } catch (e) { if (e.message != '401') logC('logo ngân hàng', e); }
+    else { drawNav(); if (rows.length) draw(); }
+  } catch (e) { logosNet = true; drawNav(); if (rows.length) draw(); if (e.message != '401') logC('logo ngân hàng', e); }
 }
 document.addEventListener('error', (e) => {
   const im = e.target;
@@ -122,7 +127,7 @@ document.addEventListener('error', (e) => {
   const p = im.parentNode; if (p?.classList.contains('bl2')) p.remove(); else im.remove();
   clearTimeout(window.__nvt); window.__nvt = setTimeout(() => { if (typeof drawNav == 'function') drawNav(); }, 60);
 }, true);
-const miniLogo = (bank) => { const lg = logoOf(bank); return lg ? `<span class="bl2"><img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : ''; };
+const miniLogo = (bank) => { const lg = logoOf(bank); return lg ? `<span class="bl2"><img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : logoPending(bank) ? '<span class="bl2 ld"></span>' : ''; };
 const chk = (t) => `<button type="button" class="chk${t.logged ? ' on' : ''}" data-lg="${t.id}" role="checkbox" aria-checked="${!!t.logged}" aria-label="Đã ghi thu chi">${ic('check')}</button>`;
 function syncLogged(t) {
   document.querySelectorAll(`.chk[data-lg="${t.id}"]`).forEach((b) => { b.classList.toggle('on', !!t.logged); b.setAttribute('aria-checked', !!t.logged); });
@@ -135,12 +140,96 @@ async function setLogged(id, on, fb) {
   const was = !!t.logged;
   t.logged = on ?? !was; if (fb && fb !== t) fb.logged = t.logged;
   syncLogged(t);
-  try { await api('/api/mark', { method: 'POST', body: JSON.stringify({ id, logged: t.logged }) }); cache.mark(id, t.logged); }
+  try { await api('/api/mark', { method: 'POST', body: JSON.stringify({ id, logged: t.logged }) }); cache.mark(id, t.logged); localMark([id], t.logged); if (t.logged != was) setUnl(UNL + (t.logged ? -1 : 1)); }
   catch (e) { t.logged = was; if (fb && fb !== t) fb.logged = was; syncLogged(t); if (e.message != '401') toast('Không lưu được: ' + e.message, 'err'); }
 }
 
 async function copyText(s) {
   try { await navigator.clipboard.writeText(s); toast('Đã sao chép'); } catch { toast('Không sao chép được', 'err'); }
+}
+const rrect = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+function wrapText(c, text, max, font, maxLines) {
+  c.font = font; const out = []; let line = '';
+  const push = (w) => { while (c.measureText(w).width > max) { let k = w.length; while (k > 1 && c.measureText(w.slice(0, k)).width > max) k--; out.push(w.slice(0, k)); w = w.slice(k); } return w; };
+  for (const w0 of String(text || '').split(/\s+/).filter(Boolean)) {
+    const tst = line ? line + ' ' + w0 : w0;
+    if (c.measureText(tst).width <= max) { line = tst; continue; }
+    if (line) out.push(line);
+    line = push(w0);
+  }
+  if (line) out.push(line);
+  if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].replace(/.{0,2}$/, '') + '…'; }
+  return out;
+}
+const vnTime = (d) => { const p = {}; for (const x of new Intl.DateTimeFormat('en-GB', { timeZone: VN, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(d))) p[x.type] = x.value; return `${p.hour == '24' ? '00' : p.hour}:${p.minute}:${p.second} ${p.day}/${p.month}/${p.year}`; };
+const OWNER = 'Huynh Tran Tuan Kiet';
+async function txCard(t) {
+  const inn = t.dir == 'in', W = 720, S = 2, FF = '"Be Vietnam Pro", system-ui, "Segoe UI", sans-serif', L = 64, IW = 592, CX = 24, CW = W - 48;
+  try { await Promise.race([Promise.all([document.fonts.load('800 60px "Be Vietnam Pro"'), document.fonts.load('700 28px "Be Vietnam Pro"'), document.fonts.load('500 18px "Be Vietnam Pro"')]), new Promise((r) => setTimeout(r, 1500))]); } catch {}
+  const lg = logoOf(t.bank);
+  const img = lg ? await new Promise((res) => { const i = new Image(), to = setTimeout(() => res(null), 2500); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => { clearTimeout(to); res(i); }; i.onerror = () => { clearTimeout(to); res(null); }; i.src = lg; }) : null;
+  const m = document.createElement('canvas').getContext('2d');
+  const now = new Date(), yr = now.getFullYear();
+  const rows = [['Thời gian giao dịch', [vnTime(t.created_at)]]];
+  if (t.account) rows.push(['Tài khoản', [String(t.account)]]);
+  rows.push(['Nội dung', wrapText(m, t.content || '—', IW, '600 24px ' + FF, 4)]);
+  const rowsH = rows.reduce((a, r) => a + 44 + r[1].length * 34 + 6, 0);
+  const CUT = 262, cardB = CUT + 8 + rowsH + 34 + 44 + 30, H = cardB + 62;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const c = cv.getContext('2d'); c.scale(S, S); c.textBaseline = 'alphabetic';
+  const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#7466f8'); g.addColorStop(1, '#4148d6'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.arc(W - 40, 30, 170, 0, 7); c.fill(); c.beginPath(); c.arc(30, H - 20, 120, 0, 7); c.fill();
+  c.save(); c.shadowColor = 'rgba(10,12,40,.28)'; c.shadowBlur = 30; c.shadowOffsetY = 10; rrect(c, CX, 24, CW, cardB - 24, 28); c.fillStyle = '#fff'; c.fill(); c.restore();
+  const acc = inn ? '#0f9f63' : '#dc3c55', accBg = inn ? '#e4f6ee' : '#fce8eb';
+  c.save(); rrect(c, CX, 24, CW, 8, 0); c.clip(); c.fillStyle = acc; rrect(c, CX, 24, CW, 40, 28); c.fill(); c.restore();
+  let y = 64;
+  rrect(c, L, y, 72, 72, 18); c.fillStyle = '#f1f3f9'; c.fill();
+  if (img) { c.save(); rrect(c, L, y, 72, 72, 18); c.clip(); const r = Math.min(60 / img.width, 60 / img.height); c.drawImage(img, L + 36 - img.width * r / 2, y + 36 - img.height * r / 2, img.width * r, img.height * r); c.restore(); }
+  else { c.fillStyle = '#5b63f0'; c.font = '700 32px ' + FF; c.textAlign = 'center'; c.fillText((t.bank || '?').trim().charAt(0).toUpperCase(), L + 36, y + 47); c.textAlign = 'left'; }
+  c.font = '700 15px ' + FF; const tag = inn ? 'TIỀN VÀO' : 'TIỀN RA', tw = c.measureText(tag).width + 28;
+  rrect(c, L + IW - tw, y + 6, tw, 30, 15); c.fillStyle = accBg; c.fill(); c.fillStyle = acc; c.textAlign = 'center'; c.fillText(tag, L + IW - tw / 2, y + 26); c.textAlign = 'left';
+  c.fillStyle = '#12151f'; c.font = '700 28px ' + FF; c.fillText(wrapText(m, t.bank || '', IW - 96 - tw - 12, '700 28px ' + FF, 1)[0] || '', L + 92, y + 34);
+  c.fillStyle = '#8891a7'; c.font = '500 17px ' + FF; c.fillText('Mã giao dịch #' + t.id, L + 92, y + 62);
+  y = 64 + 72 + 34;
+  c.fillStyle = '#8891a7'; c.font = '600 17px ' + FF; c.fillText('Số tiền', L, y);
+  y += 58; c.fillStyle = acc; c.font = '800 58px ' + FF;
+  const amt = (inn ? '+' : '−') + f(t.amount); c.fillText(amt, L, y);
+  const aw = c.measureText(amt).width; c.fillStyle = '#8891a7'; c.font = '700 24px ' + FF; c.fillText('VND', L + aw + 12, y);
+  c.fillStyle = g; c.beginPath(); c.arc(CX, CUT, 16, 0, 7); c.fill(); c.beginPath(); c.arc(CX + CW, CUT, 16, 0, 7); c.fill();
+  c.save(); c.setLineDash([9, 9]); c.strokeStyle = '#d6dae6'; c.lineWidth = 2; c.beginPath(); c.moveTo(CX + 28, CUT); c.lineTo(CX + CW - 28, CUT); c.stroke(); c.restore();
+  y = CUT + 8;
+  for (const [lab, lines] of rows) {
+    y += 44; c.fillStyle = '#8891a7'; c.font = '500 17px ' + FF; c.fillText(lab, L, y);
+    c.fillStyle = '#12151f'; c.font = '600 24px ' + FF;
+    lines.forEach((ln, i) => c.fillText(ln, L, y + 34 * (i + 1)));
+    y += lines.length * 34 + 6;
+  }
+  y += 34; c.fillStyle = '#eceef4'; c.fillRect(L, y, IW, 1.5);
+  y += 44; c.font = '500 16px ' + FF; c.fillStyle = '#8891a7'; c.fillText('Xuất lúc ' + vnTime(now), L, y);
+  c.textAlign = 'right'; c.font = '700 16px ' + FF; c.fillStyle = '#5a5cf2'; c.fillText('Bank Notice', L + IW, y); c.textAlign = 'left';
+  c.save(); rrect(c, CX, 24, CW, cardB - 24, 28); c.clip();
+  c.translate(W / 2, (24 + cardB) / 2); c.rotate(-Math.PI / 7);
+  const wm = 'BANK NOTICE  ·  © ' + yr + ' ' + OWNER.toUpperCase();
+  c.font = '700 20px ' + FF; c.fillStyle = 'rgba(90,92,242,.07)'; c.textAlign = 'center';
+  const ww = c.measureText(wm).width + 70;
+  for (let i = 0, yy = -H; yy <= H; i++, yy += 78) for (let xx = -W * 1.4 + (i % 2 ? ww / 2 : 0); xx <= W * 1.4; xx += ww) c.fillText(wm, xx, yy);
+  c.restore();
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 15px ' + FF; c.textAlign = 'center'; c.fillText('© ' + yr + ' Bank Notice · ' + OWNER + ' · Bảo lưu mọi quyền', W / 2, H - 24);
+  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Không tạo được ảnh'))), 'image/png'));
+}
+async function copyTxImage(t, btn) {
+  btn.disabled = true;
+  const blobP = txCard(t);
+  try {
+    if (!(navigator.clipboard?.write && window.ClipboardItem)) throw new Error('noclip');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+    toast('Đã sao chép ảnh. Dán vào Zalo, Telegram… để chia sẻ');
+  } catch (e) {
+    try {
+      const b = await blobP, a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'giao-dich-' + t.id + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(e.message == 'noclip' ? 'Trình duyệt không cho sao chép ảnh, đã tải ảnh về máy' : 'Không sao chép được, đã tải ảnh về máy', 'info');
+    } catch (e2) { toast('Không tạo được ảnh: ' + e2.message, 'err'); }
+  } finally { btn.disabled = false; }
 }
 function pushToast(el, ms) {
   const box = $('toasts');
@@ -300,12 +389,103 @@ function Tags(el, o) {
   return { set(a) { list = (a || []).slice(); paint(); }, get: () => list.slice() };
 }
 
+
+const LDB = { ready: false, all: [], byId: new Map(), banks: [], env: null, db: null, busy: null };
+const vnDay = new Intl.DateTimeFormat('sv-SE', { timeZone: VN });
+const CHAT_BANK = /^(telegram|telegram x|telegram web|zalo|messenger|facebook|whatsapp|signal|discord|slack|viber|line|skype|teams|microsoft teams|messages|tin nhắn|imessage|mail|gmail|outlook|bank notice)$/i;
+const normTx = (t) => ({ ...t, id: Number(t.id), amount: Number(t.amount), balance: t.balance == null ? null : Number(t.balance), logged: !!t.logged, _d: vnDay.format(new Date(t.created_at)) });
+const plainTx = (t) => { const { _d, ...o } = t; return o; };
+const idbReq = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const idbDone = (tx) => new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
+async function idbOpen() {
+  return idbReq(Object.assign(indexedDB.open('bn_local', 1), { onupgradeneeded() { this.result.createObjectStore('tx', { keyPath: 'id' }); } }));
+}
+async function idbPut(rs) { if (!LDB.db || !rs.length) return; const tx = LDB.db.transaction('tx', 'readwrite'), st = tx.objectStore('tx'); rs.forEach((t) => st.put(plainTx(t))); await idbDone(tx); }
+async function idbDel(ids) { if (!LDB.db || !ids.length) return; const tx = LDB.db.transaction('tx', 'readwrite'), st = tx.objectStore('tx'); ids.forEach((id) => st.delete(id)); await idbDone(tx); }
+async function idbClear() { if (!LDB.db) return; const tx = LDB.db.transaction('tx', 'readwrite'); tx.objectStore('tx').clear(); await idbDone(tx); }
+function localIndex() {
+  LDB.all.sort((a, b) => b.id - a.id);
+  LDB.byId = new Map(LDB.all.map((t) => [t.id, t]));
+  LDB.banks = [...new Set(LDB.all.map((t) => t.bank).filter((b) => b && !CHAT_BANK.test(String(b).trim())))].sort((a, b) => a.localeCompare(b));
+}
+async function pullTx(after, onPage) {
+  let total = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = await api('/api/transactions?sync=1&limit=2000&after=' + after);
+    if (d.env) LDB.env = d.env;
+    total = d.n; onPage(d.rows.map(normTx));
+    if (!d.more || !d.rows.length) break;
+    after = Number(d.rows[d.rows.length - 1].id);
+  }
+  return total;
+}
+async function doSync(full) {
+  if (full) {
+    const fresh = [], big = !LDB.ready || !LDB.all.length;
+    if (big) toast('Đang tải dữ liệu về máy…', 'info');
+    const total = await pullTx(0, (rs) => fresh.push(...rs));
+    LDB.all = fresh; localIndex(); await idbClear(); await idbPut(LDB.all); LDB.ready = true;
+    if (big) toast(`Đã lưu ${f(LDB.all.length)} giao dịch vào máy`);
+    return total == LDB.all.length;
+  }
+  const after = LDB.all.length ? Math.max(0, LDB.all[0].id - 100) : 0, touched = [];
+  const total = await pullTx(after, (rs) => rs.forEach((n) => { const o = LDB.byId.get(n.id); if (o) Object.assign(o, n); else { LDB.all.push(n); LDB.byId.set(n.id, n); } touched.push(n.id); }));
+  localIndex(); await idbPut(touched.map((id) => LDB.byId.get(id)));
+  return total == LDB.all.length;
+}
+function syncLocal() {
+  if (!window.indexedDB) return Promise.resolve();
+  return (LDB.busy ??= (async () => {
+    try { if (!LDB.all.length || !(await doSync(false))) await doSync(true); }
+    finally { LDB.busy = null; }
+  })());
+}
+async function localInit() {
+  if (!window.indexedDB) return;
+  try {
+    LDB.db ||= await idbOpen();
+    if (!LDB.all.length) {
+      const rs = (await idbReq(LDB.db.transaction('tx').objectStore('tx').getAll())).map(normTx);
+      if (rs.length) { LDB.all = rs; localIndex(); LDB.ready = true; }
+    }
+    await syncLocal(); LDB.ready = true;
+  } catch (e) { logC('lưu về máy', e); }
+}
+function localMark(ids, on) { const hit = []; ids.forEach((id) => { const t = LDB.byId.get(Number(id)); if (t) { t.logged = on; hit.push(t); } }); idbPut(hit).catch(() => {}); }
+function localDrop(ids) { const s = new Set(ids.map(Number)); LDB.all = LDB.all.filter((t) => !s.has(t.id)); localIndex(); idbDel([...s]).catch(() => {}); }
+function localQuery(p) {
+  const dir = p.get('dir') || '', bank = p.get('bank') || '', from = p.get('from') || '', to = p.get('to') || '', lg = p.get('logged') == 'no';
+  const limit = Math.min(Math.max(+p.get('limit') || 50, 1), 500), off = Math.max(+p.get('offset') || 0, 0);
+  let n = 0, ni = 0, no = 0, i = 0, o = 0, unl = 0; const out = [];
+  for (const t of LDB.all) {
+    if (!t.logged) unl++;
+    if ((dir && t.dir != dir) || (bank && t.bank != bank) || (from && t._d < from) || (to && t._d > to) || (lg && t.logged)) continue;
+    n++; if (t.dir == 'in') { ni++; i += t.amount; } else { no++; o += t.amount; }
+    if (n > off && out.length <= limit) out.push(t);
+  }
+  const has_more = out.length > limit; if (has_more) out.pop();
+  return { rows: out, has_more, stats: { n_unlogged: unl }, banks: LDB.banks, found: { n, n_in: ni, n_out: no, i, o }, understood: [], env: LDB.env || undefined, local: true };
+}
+async function txApi(q) {
+  const p = new URLSearchParams(q);
+  if (LDB.ready && !p.get('q')) return localQuery(p);
+  const d = await api('/api/transactions?' + q);
+  if (d.env) LDB.env = d.env;
+  return d;
+}
+
 const PAGE = 50;
 let authed = false, tabNow = 'tx', rows = [], gen = 0, hasMore = false, maxId = 0, cfgLoaded = false, newSet = new Set(), seq = 0, banksSeen = '', seen = null, failKind = '', aggRows = [];
-const S = { range: 0, bank: '', dir: '', from: '', to: '' };
+const S = { range: 0, bank: '', dir: '', from: '', to: '', logged: '' };
+const SEL = new Set();
+let selLast = -1, UNL = 0;
+const setUnl = (n) => { UNL = Math.max(0, Number(n) || 0); const b = $('unln'); if (!b) return; b.textContent = UNL > 99 ? '99+' : UNL; b.classList.toggle('hide', !UNL); };
 try { localStorage.removeItem('pw'); } catch {}
 
-const CKEY = 'bn_cache1', CTTL = 12 * 3600e3;
+const CKEY = 'bn_cache1', CTTL = 12 * 3600e3, OKK = 'bn_ok', SESS = 11.5 * 3600e3;
+let authAt = 0;
+const lastAuth = () => { try { return +localStorage.getItem(OKK) || 0; } catch { return 0; } };
+const markAuth = (force) => { if (!force && Date.now() - authAt < 30000) return; authAt = Date.now(); try { localStorage.setItem(OKK, String(authAt)); } catch {} };
 let CA = {}, caTimer;
 try { CA = JSON.parse(localStorage.getItem(CKEY) || '{}'); } catch {}
 const caWrite = () => { clearTimeout(caTimer); caTimer = setTimeout(() => { try { localStorage.setItem(CKEY, JSON.stringify(CA)); } catch {} }, 200); };
@@ -314,13 +494,13 @@ const cache = {
   set(k, v) {
     if (!authed) return;
     CA.d = CA.d || {}; delete CA.d[k]; CA.d[k] = v; CA.at = Date.now();
-    Object.keys(CA.d).filter((x) => x.startsWith('tx:')).slice(0, -8).forEach((x) => delete CA.d[x]);
+    Object.keys(CA.d).filter((x) => x.startsWith('tx:')).slice(0, -14).forEach((x) => delete CA.d[x]);
     caWrite();
   },
-  touch() { if (authed && CA.d) { CA.at = Date.now(); caWrite(); } },
+  touch() { if (authed) markAuth(); if (authed && CA.d) { CA.at = Date.now(); caWrite(); } },
   mark(id, logged) { Object.entries(CA.d || {}).forEach(([k, v]) => { if (k.startsWith('tx:')) v.rows.forEach((t) => { if (Number(t.id) == id) t.logged = logged; }); }); caWrite(); },
   drop() { if (CA.d) { CA.d = {}; caWrite(); } },
-  clear() { clearTimeout(caTimer); CA = {}; try { localStorage.removeItem(CKEY); } catch {} },
+  clear() { clearTimeout(caTimer); CA = {}; authAt = 0; try { localStorage.removeItem(CKEY); localStorage.removeItem(OKK); } catch {} },
   fresh: () => !!CA.d && Date.now() - (CA.at || 0) < CTTL,
 };
 
@@ -336,7 +516,7 @@ async function api(p, o = {}) {
   cache.touch();
   return j;
 }
-const unveil = () => document.getElementById('bootcss')?.remove();
+const unveil = () => { document.getElementById('bootcss')?.remove(); document.getElementById('splash')?.remove(); };
 function showLogin(why) {
   unveil();
   if (!authed) return;
@@ -361,7 +541,7 @@ async function login() {
   try { localStorage.setItem('bn_user', $('un').value.trim()); } catch {}
   enter();
 }
-function enter() { unveil(); authed = true; $('login').classList.add('hide'); $('app').classList.remove('hide'); start(); }
+function enter() { unveil(); authed = true; markAuth(true); $('login').classList.add('hide'); $('app').classList.remove('hide'); start(); }
 
 function setAct(id, icon, label, on) {
   const b = $(id); b.classList.toggle('on', !!on);
@@ -370,10 +550,12 @@ function setAct(id, icon, label, on) {
 }
 function applyPrefs() {
   document.body.classList.toggle('priv', !!P.priv);
+  setAct('snd', P.click === false ? 'mute' : 'vol', P.click === false ? 'Âm thanh nút: tắt (V)' : 'Âm thanh nút: bật (V)', P.click !== false);
   setAct('bell', P.sound ? 'bell' : 'bell-off', P.sound ? 'Chuông bật' : 'Chuông tắt', P.sound);
   const np = canNotif ? Notification.permission : 'denied';
   setAct('notif', 'radio', np == 'denied' ? 'Thông báo bị chặn' : notifOn() ? 'Thông báo bật' : 'Thông báo tắt', notifOn());
   setAct('install', 'download', 'Cài ứng dụng', false);
+  setAct('theme', P.theme == 'light' ? 'moon' : 'sun', P.theme == 'light' ? 'Giao diện tối' : 'Giao diện sáng', false);
   setAct('logout', 'logout', 'Đăng xuất', false);
 }
 const canNotif = 'Notification' in window;
@@ -431,11 +613,12 @@ function tab(n) {
 
 const ago = (n) => iso(new Date(Date.now() - n * 864e5));
 const RANGES = [() => ['', ''], () => [ago(0), ago(0)], () => [ago(1), ago(1)], () => [ago(6), ago(0)], () => [ago(29), ago(0)], () => [ago(0).slice(0, 8) + '01', ago(0)]];
+const RKEY = { a: 0, d: 1, y: 2, w: 3, l: 4, m: 5 }, RK = ['A', 'D', 'Y', 'W', 'L', 'M'];
 const RLAB = ['Tất cả', 'Hôm nay', 'Hôm qua', '7 ngày', '30 ngày', 'Tháng này'];
 const RDESC = ['Tất cả thời gian', 'Hôm nay', 'Hôm qua', '7 ngày qua', '30 ngày qua', 'Tháng này'];
 const DIRS = [['', 'Tất cả', 'list'], ['in', 'Tiền vào', 'in'], ['out', 'Tiền ra', 'out']];
 const rangeNow = () => { if (S.range >= 0) return RANGES[S.range](); let a = S.from || '', b = S.to || (S.from ? iso(new Date()) : ''); if (a && b && a > b) [a, b] = [b, a]; return [a, b]; };
-const qs = (o, lim) => { const [from, to] = rangeNow(); return new URLSearchParams({ q: $('q').value, dir: S.dir, bank: S.bank, from, to, limit: lim || PAGE, offset: o }); };
+const qs = (o, lim) => { const [from, to] = rangeNow(); return new URLSearchParams({ q: $('q').value, dir: S.dir, bank: S.bank, logged: S.logged, from, to, limit: lim || PAGE, offset: o }); };
 const pending = (t) => !t.tg && Date.now() - new Date(t.created_at) < 120000;
 function tgState(t) {
   const g = t.tg;
@@ -453,7 +636,8 @@ const vd = (s) => s.split('-').reverse().join('/');
 let BL = [];
 function drawNav() {
   const onTx = tabNow == 'tx';
-  document.querySelectorAll('.nv[data-dir]').forEach((b) => b.classList.toggle('on', onTx && !S.bank && b.dataset.dir == S.dir));
+  document.querySelectorAll('.nv[data-dir]').forEach((b) => b.classList.toggle('on', onTx && !S.bank && !S.logged && b.dataset.dir == S.dir));
+  document.querySelectorAll('.nv[data-logged]').forEach((b) => b.classList.toggle('on', onTx && !!S.logged));
   document.querySelectorAll('.nv[data-tab]').forEach((b) => b.classList.toggle('on', tabNow == b.dataset.tab));
   document.querySelectorAll('.nv[data-set]').forEach((b) => b.classList.toggle('on', tabNow == 'set' && P.sset == b.dataset.set));
   const nb = $('nv_banks'); if (!nb) return;
@@ -464,25 +648,40 @@ function drawSub() {
   const parts = [];
   if (S.dir) parts.push(S.dir == 'in' ? 'Tiền vào' : 'Tiền ra');
   if (S.bank) parts.push(S.bank);
+  if (S.logged) parts.push('Chưa ghi thu chi');
   const [a, b] = rangeNow();
   parts.push(S.range >= 0 ? RDESC[S.range] : (a ? vd(a) : '…') + ' → ' + (b ? vd(b) : '…'));
   $('txsub').textContent = parts.join(' · ');
 }
 function drawFilters() {
   const tr = $('t_range'), td = $('t_dir');
-  if (tr.children.length != RLAB.length) tr.innerHTML = RLAB.map((l, i) => `<button class="tile" data-v="${i}">${l}</button>`).join('');
+  if (tr.children.length != RLAB.length) tr.innerHTML = RLAB.map((l, i) => `<button class="tile" data-v="${i}">${l}<kbd class="tk">${RK[i]}</kbd></button>`).join('');
   [...tr.children].forEach((b, i) => b.classList.toggle('on', S.range == i));
-  if (td.children.length != DIRS.length) td.innerHTML = DIRS.map(([v, l, c]) => `<button class="tile ${v}" data-v="${v}">${ic(c)}${l}</button>`).join('');
+  if (td.children.length != DIRS.length) td.innerHTML = DIRS.map(([v, l, c]) => `<button class="tile ${v}" data-v="${v}">${ic(c)}${l}${v ? `<kbd class="tk">${v == 'in' ? 'I' : 'O'}</kbd>` : ''}</button>`).join('');
   [...td.children].forEach((b, i) => b.classList.toggle('on', S.dir == DIRS[i][0]));
 }
 const syncUI = () => { drawFilters(); drawNav(); drawSub(); };
 function drawFound(d) {
-  const x = d.found, box = $('found');
-  if (!x) { box.classList.add('hide'); return; }
-  const net = Number(x.i) - Number(x.o), u = d.understood || [];
+  const u = d.understood || [], box = $('found');
+  if (!u.length) { box.classList.add('hide'); return; }
   box.classList.remove('hide');
-  box.innerHTML = `<span class="chip">${f(x.n)} giao dịch</span><span class="chip in sens">Vào ${f(x.i)}đ</span><span class="chip out sens">Ra ${f(x.o)}đ</span><span class="chip sens">Chênh lệch ${net < 0 ? '−' : '+'}${f(Math.abs(net))}đ</span>` +
-    (u.length ? `<span class="chip q">Hiểu là: ${u.map((l) => `<b>${esc(l)}</b>`).join(' · ')}</span>` : '');
+  box.innerHTML = `<span class="chip q">Hiểu là: ${u.map((l) => `<b>${esc(l)}</b>`).join(' · ')}</span>`;
+}
+const BRIEF_W = { cashin: 'Nạp', cashout: 'Rút', momo: 'MoMo', zalopay: 'ZaloPay', viettelpay: 'ViettelPay', shopeepay: 'ShopeePay', vnpay: 'VNPay' };
+const isId = (x) => x.length >= 9 && /^[A-Za-z0-9]+$/.test(x) && /\d/.test(x) && !/^0\d{9,10}$/.test(x);
+function brief(c) {
+  const raw = String(c || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return '';
+  const out = [];
+  for (const tok of raw.replace(/^ref[:\s]+/i, '').split(' ')) {
+    const segs = tok.split('.');
+    if (segs.length < 3 || !segs.some(isId)) { out.push(tok); continue; }
+    const parts = segs.filter((x) => x && !/^ecom$/i.test(x) && !isId(x));
+    const low = parts.map((x) => x.toLowerCase());
+    const phone = parts.filter((x) => /^0\d{9,10}$/.test(x));
+    out.push(low.includes('cashin') && low.includes('momo') ? ['Nạp MoMo', ...phone].join(' · ') : parts.map((x) => BRIEF_W[x.toLowerCase()] || x).join(' · '));
+  }
+  return out.filter(Boolean).join(' ') || raw;
 }
 function draw() {
   if (!rows.length) { setHtml($('list'), '<div class="empty">Chưa có giao dịch nào khớp bộ lọc</div>'); return; }
@@ -496,33 +695,84 @@ function draw() {
       html += `<div class="grp"><div class="day"><span>${dayLabel(d)}</span><span class="sens">${[a.in ? 'vào ' + f(a.in) : '', a.out ? 'ra ' + f(a.out) : ''].filter(Boolean).join(' · ')}</span></div><div class="rows">`;
     }
     const lg = logoOf(t.bank), bad = cls == 'warn' || cls == 'err';
-    html += `<div class="tx${newSet.has(t.id) ? ' new' : ''}" data-i="${i}" tabindex="0" role="group" aria-label="${esc(t.bank)}, ${inn ? 'tiền vào' : 'tiền ra'}, nhấn Enter để xem chi tiết"><span class="av"><span class="avf">${ic('bank')}</span>${lg ? `<span class="bl2 avl"><img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : ''}<i class="avb ${t.dir}">${ic(t.dir)}</i></span>
-      <div><div class="t"><span class="bn">${esc(t.bank)}</span>${bad ? `<span class="st ${cls}" title="${esc(tip)}">${ic(icn)}${esc(lab)}</span>` : ''}</div><div class="s">${esc(t.content || '—')}</div></div>
+    html += `<div class="tx${newSet.has(t.id) ? ' new' : ''}${SEL.has(Number(t.id)) ? ' sel' : ''}" data-i="${i}" tabindex="0" role="group" aria-label="${esc(t.bank)}, ${inn ? 'tiền vào' : 'tiền ra'}, nhấn Enter để xem chi tiết"><span class="av${!lg && logoPending(t.bank) ? ' ld' : ''}"><span class="avf">${ic('bank')}</span>${lg ? `<span class="bl2 avl"><img src="${esc(lg)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : ''}<i class="avb ${t.dir}">${ic(t.dir)}</i></span>
+      <div><div class="t"><span class="bn">${esc(t.bank)}</span>${bad ? `<span class="st ${cls}" title="${esc(tip)}">${ic(icn)}${esc(lab)}</span>` : ''}</div><div class="s" title="${esc(t.content || '')}">${esc(brief(t.content) || '—')}</div></div>
       <div class="amt ${t.dir}"><span class="sens">${inn ? '+' : '−'}${f(t.amount)}</span><small>${timeOf(d)}${t.balance != null ? '<span class="bal"> · Dư ' + f(t.balance) + '</span>' : ''}</small></div>${chk(t)}</div>`;
   });
   setHtml($('list'), html + '</div></div>');
+  drawSel();
 }
-let lastStats = null;
+
+function drawSel() {
+  const have = new Set(rows.map((t) => Number(t.id)));
+  [...SEL].forEach((id) => { if (!have.has(id)) SEL.delete(id); });
+  const n = SEL.size;
+  document.body.classList.toggle('selm', n > 0);
+  $('selbar').classList.toggle('on', n > 0);
+  $('selcount').textContent = n + ' đã chọn';
+  document.querySelectorAll('#list .tx').forEach((el) => { const t = rows[+el.dataset.i]; el.classList.toggle('sel', !!t && SEL.has(Number(t.id))); });
+}
+function clearSel() { SEL.clear(); selLast = -1; drawSel(); }
+function toggleSel(i, range) {
+  const t = rows[i]; if (!t) return;
+  if (range && selLast >= 0 && selLast != i) { const [a, b] = selLast < i ? [selLast, i] : [i, selLast]; for (let k = a; k <= b; k++) SEL.add(Number(rows[k].id)); }
+  else { const id = Number(t.id); SEL.has(id) ? SEL.delete(id) : SEL.add(id); }
+  selLast = i; drawSel();
+}
+const selRows = () => rows.filter((t) => SEL.has(Number(t.id)));
+async function bulkLog(on) {
+  const ids = selRows().map((t) => Number(t.id)); if (!ids.length) return;
+  try {
+    await api('/api/mark', { method: 'POST', body: JSON.stringify({ ids, logged: on }) });
+    ids.forEach((id) => cache.mark(id, on)); localMark(ids, on);
+    toast(on ? `Đã ghi ${ids.length} giao dịch` : `Đã bỏ ghi ${ids.length} giao dịch`);
+    clearSel(); cache.drop(); await refreshTop();
+  } catch (e) { if (e.message != '401') toast('Không lưu được: ' + e.message, 'err'); }
+}
+async function bulkDel() {
+  const list = selRows(), ids = list.map((t) => Number(t.id)); if (!ids.length) return;
+  const sum = list.reduce((a, t) => a + (t.dir == 'in' ? 1 : -1) * Number(t.amount), 0);
+  if (!(await ask({ title: `Xóa ${ids.length} giao dịch đã chọn?`, body: `Tổng chênh lệch ${sum < 0 ? '−' : '+'}${money(Math.abs(sum))}. Không hoàn tác được.`, ok: 'Xóa', danger: true }))) return;
+  try {
+    const r = await api('/api/purge', { method: 'POST', body: JSON.stringify({ what: 'tx', ids, confirm: true }) });
+    localDrop(ids); cache.drop(); clearSel(); toast(`Đã xóa ${f(r.deleted)} giao dịch`); reload(); loadAgg();
+  } catch (e) { if (e.message != '401') toast('Xóa thất bại: ' + e.message, 'err'); }
+}
+let lastStats = null, lastFound = null;
+const period = () => { const [a, b] = rangeNow(); return S.range >= 0 ? RDESC[S.range] : a && b && a == b ? vd(a) : (a ? vd(a) : '…') + ' → ' + (b ? vd(b) : '…'); };
+function setFound(d) { lastFound = d.found || null; drawHero(); }
 function stats(s) {
   lastStats = s;
-  $('si').textContent = '+' + f(s.in_today); $('si2').textContent = (s.n_in_today ?? 0) + ' giao dịch';
-  $('so').textContent = '−' + f(s.out_today); $('so2').textContent = (s.n_out_today ?? 0) + ' giao dịch';
-  setFailBadge(s.n_fail);
-  drawHero();
+  if (s.n_fail != null) setFailBadge(s.n_fail);
+  if (s.n_unlogged != null) setUnl(s.n_unlogged);
 }
 function drawHero() {
-  const s = lastStats; if (!s) return;
-  const d = Number(s.in_today) - Number(s.out_today), sg = (n) => (n < 0 ? '−' : '+');
+  const hl = document.querySelector('.stat.hero > .sl');
+  if (hl) hl.textContent = ['Chênh lệch', period(), S.dir == 'in' ? 'Tiền vào' : S.dir == 'out' ? 'Tiền ra' : '', S.bank, S.logged ? 'Chưa ghi' : ''].filter(Boolean).join(' · ');
+  const x = lastFound;
+  document.querySelector('.mchip.in')?.classList.toggle('dim', S.dir == 'out');
+  document.querySelector('.mchip.out')?.classList.toggle('dim', S.dir == 'in');
+  if (!x) { ['net', 'si', 'so'].forEach((k) => ($(k).textContent = '–')); $('net').className = 'sv sens'; $('net2').textContent = $('si2').textContent = $('so2').textContent = ''; $('spark').innerHTML = ''; return; }
+  const i = Number(x.i || 0), o = Number(x.o || 0), d = i - o, sg = (n) => (n < 0 ? '−' : '+');
   $('net').textContent = sg(d) + f(Math.abs(d)); $('net').className = 'sv sens ' + (d < 0 ? 'neg' : d > 0 ? 'pos' : '');
-  if (!aggOk) { $('net2').textContent = 'Vào − Ra'; $('spark').innerHTML = ''; return; }
-  const days = []; for (let i = 6; i >= 0; i--) days.push(ago(i));
-  const net = Object.fromEntries(days.map((x) => [x, 0]));
-  aggRows.forEach((r) => { if (r.d in net) net[r.d] += (r.dir == 'in' ? 1 : -1) * Number(r.amt); });
-  net[days[6]] = d;
-  const y = net[days[5]], dl = d - y;
-  $('net2').innerHTML = dl == 0 ? 'Bằng hôm qua' : `<span class="dl ${dl > 0 ? 'up' : 'down'} sens">${dl > 0 ? '▲' : '▼'} ${short(Math.abs(dl))}</span> so với hôm qua`;
-  const v = days.map((x) => net[x]), lo = Math.min(...v, 0), hi = Math.max(...v, 0), rg = hi - lo || 1, Y = (n) => 27 - (n - lo) / rg * 24;
-  const pts = v.map((n, i) => [(i * 100 / 6).toFixed(1), Y(n).toFixed(1)]), line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+  $('si').textContent = '+' + f(i); $('si2').textContent = f(x.n_in ?? (S.dir == 'out' ? 0 : x.n)) + ' giao dịch';
+  $('so').textContent = '−' + f(o); $('so2').textContent = f(x.n_out ?? (S.dir == 'in' ? 0 : x.n)) + ' giao dịch';
+  let [a, b] = rangeNow(); const today = ago(0);
+  b = b || today; if (!a) a = ago(29);
+  if (a == b) { const t = new Date(b + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 6); a = t.toISOString().slice(0, 10); }
+  const days = []; for (let t = new Date(a + 'T00:00:00Z'), e = new Date(b + 'T00:00:00Z'); t <= e && days.length < 62; t.setUTCDate(t.getUTCDate() + 1)) days.push(t.toISOString().slice(0, 10));
+  let note = `${f(x.n)} giao dịch`;
+  if (aggOk && S.range == 1) {
+    let y = 0; aggRows.forEach((r) => { if (r.d == ago(1) && (!S.bank || r.bank == S.bank) && (!S.dir || r.dir == S.dir)) y += (r.dir == 'in' ? 1 : -1) * Number(r.amt); });
+    const dl = d - y;
+    note += dl == 0 ? ' · bằng hôm qua' : ` · <span class="dl ${dl > 0 ? 'up' : 'down'} sens">${dl > 0 ? '▲' : '▼'} ${short(Math.abs(dl))}</span> so với hôm qua`;
+  }
+  $('net2').innerHTML = note;
+  if (!aggOk || days.length < 2 || days[0] < ago(31)) { $('spark').innerHTML = ''; return; }
+  const net = Object.fromEntries(days.map((k) => [k, 0]));
+  aggRows.forEach((r) => { if (r.d in net && (!S.bank || r.bank == S.bank) && (!S.dir || r.dir == S.dir)) net[r.d] += (r.dir == 'in' ? 1 : -1) * Number(r.amt); });
+  const v = days.map((k) => net[k]), n = v.length - 1, lo = Math.min(...v, 0), hi = Math.max(...v, 0), rg = hi - lo || 1, Y = (q) => 27 - (q - lo) / rg * 24;
+  const pts = v.map((q, k) => [(k * 100 / n).toFixed(1), Y(q).toFixed(1)]), line = pts.map((p, k) => (k ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
   $('spark').innerHTML = `<line x1="0" x2="100" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="z"/><path d="${line} L100 30 L0 30 Z" class="a"/><path d="${line}" class="l"/>`;
 }
 let ddBank, dpFrom, dpTo;
@@ -533,16 +783,20 @@ function drawBanks(list) {
 }
 function paintTx(d) {
   paintSwap(() => {
-    hasMore = d.has_more; if (d.day == iso(new Date())) stats(d.stats); drawBanks(d.banks); setEnv(d);
+    hasMore = d.has_more; if (d.day == iso(new Date())) { stats(d.stats); setFound(d); } drawBanks(d.banks); setEnv(d);
     $('more').classList.toggle('hide', !hasMore); drawFound(d); draw();
   });
 }
 const keepTx = (key, d) => cache.set(key, { ...d, day: iso(new Date()) });
 async function reload() {
-  gen++; vtNext = true; $('more').classList.add('hide'); syncUI(); renderChart();
-  const c = cache.get('tx:' + qs(0));
+  gen++; vtNext = true; $('more').classList.add('hide');
+  const qk = qs(0).toString(), changed = qk != reload.k; if (changed) { reload.k = qk; lastFound = null; clearSel(); }
+  syncUI(); renderChart(); drawMonth();
+  const c = LDB.ready ? null : cache.get('tx:' + qs(0));
   if (c) { rows = c.rows.slice(); paintTx(c); }
+  else if (changed && !LDB.ready) { rows = []; hasMore = false; }
   await fetchPage(false);
+  warm();
 }
 
 let aggOk = false;
@@ -552,9 +806,10 @@ async function loadAgg() {
 }
 function drawMonth() {
   const m0 = ago(0).slice(0, 8) + '01'; let n = 0, i = 0, o = 0;
-  aggRows.forEach((r) => { if (r.d >= m0) { n += Number(r.n); if (r.dir == 'in') i += Number(r.amt); else o += Number(r.amt); } });
+  aggRows.forEach((r) => { if (r.d >= m0 && (!S.bank || r.bank == S.bank) && (!S.dir || r.dir == S.dir)) { n += Number(r.n); if (r.dir == 'in') i += Number(r.amt); else o += Number(r.amt); } });
   $('mo').textContent = aggOk ? f(n) + ' giao dịch' : '–';
   $('mo2').textContent = aggOk ? `Vào ${short(i)} · Ra ${short(o)}` : '';
+  const ml = document.querySelector('.stat:not(.hero) > .sl'); if (ml) ml.textContent = ['Tháng này', S.dir == 'in' ? 'Tiền vào' : S.dir == 'out' ? 'Tiền ra' : '', S.bank].filter(Boolean).join(' · ');
   drawHero();
 }
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -585,16 +840,17 @@ function renderChart() {
   setHtml($('bk'), list.map(([n, v]) => { const t = v.in + v.out; return `<button type="button" class="bkr" data-b="${esc(n)}"><b>${esc(n)}</b><span class="tr"><span class="fill" style="width:${t / top * 100}%"><i class="g" style="flex:${v.in} 1 0"></i><i class="r" style="flex:${v.out} 1 0"></i></span></span><em class="sens">${short(t)}</em></button>`; }).join(''));
 }
 function setEnv(d) {
+  if (!d.env) return;
   const ok = !!d.env?.telegram, p = $('tgenv');
   p.textContent = ok ? 'Bot sẵn sàng' : 'Thiếu bot token'; p.className = 'pill ' + (ok ? 'ok' : 'warn');
 }
 async function fetchPage(append) {
   if (!rows.length && !append) setHtml($('list'), '<div class="skel"></div><div class="skel"></div><div class="skel"></div>');
   try {
-    const g = gen, my = append ? seq : ++seq, q = qs(append ? rows.length : 0), d = await api('/api/transactions?' + q); if (append ? g !== gen : my !== seq) return;
-    if (!append) keepTx('tx:' + q, d);
+    const g = gen, my = append ? seq : ++seq, q = qs(append ? rows.length : 0), d = await txApi(String(q)); if (append ? g !== gen : my !== seq) return;
+    if (!append && !d.local) keepTx('tx:' + q, d);
     if (append) { const have = new Set(rows.map((x) => x.id)); rows = rows.concat(d.rows.filter((x) => !have.has(x.id))); } else rows = d.rows;
-    const paint = () => { hasMore = d.has_more; stats(d.stats); drawBanks(d.banks); setEnv(d); $('more').classList.toggle('hide', !hasMore); drawFound(d); draw(); };
+    const paint = () => { hasMore = d.has_more; stats(d.stats); setFound(d); drawBanks(d.banks); setEnv(d); $('more').classList.toggle('hide', !hasMore); drawFound(d); draw(); };
     if (append) paint(); else paintSwap(paint);
   } catch (e) {
     if (e.message != '401') {
@@ -604,11 +860,12 @@ async function fetchPage(append) {
   }
 }
 async function refreshTop() {
-  const my = ++seq, q = qs(0), d = await api('/api/transactions?' + q); if (my !== seq) return;
-  keepTx('tx:' + q, d);
+  const my = ++seq, q = qs(0); if (LDB.ready) await syncLocal().catch((e) => logC('đồng bộ', e));
+  const d = await txApi(String(q)); if (my !== seq) return;
+  if (!d.local) keepTx('tx:' + q, d);
   const minId = d.rows.length ? Number(d.rows[d.rows.length - 1].id) : Infinity;
   rows = d.rows.concat(d.has_more ? rows.filter((x) => Number(x.id) < minId) : []);
-  hasMore = d.has_more; stats(d.stats); drawBanks(d.banks); $('more').classList.toggle('hide', !hasMore); drawFound(d); draw();
+  hasMore = d.has_more; stats(d.stats); setFound(d); drawBanks(d.banks); $('more').classList.toggle('hide', !hasMore); drawFound(d); draw();
 }
 
 let AC;
@@ -620,6 +877,46 @@ function beep() {
     [[880, 0], [1318, .13]].forEach(([fr, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = fr; g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.18, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .4); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + .45); });
   } catch {}
 }
+let lastTick = 0;
+function tick() {
+  if (P.click === false) return;
+  const n = performance.now(); if (n - lastTick < 40) return; lastTick = n;
+  try {
+    unlockAudio(); if (!AC) return;
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1100, t); o.frequency.exponentialRampToValueAtTime(600, t + .07);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .1);
+  } catch {}
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  if (e.target.closest?.('button:not(:disabled),.tile,.nv,.dk,.tx,a.btn,.dd-o,.chk,.sug-i')) tick();
+}, { passive: true });
+function toggleClick() { P.click = P.click === false; savePrefs(); applyPrefs(); toast(P.click === false ? 'Đã tắt âm thanh nút' : 'Đã bật âm thanh nút', 'info'); tick(); }
+
+let warmT;
+const qsWith = (patch) => { const o = { range: S.range, dir: S.dir, from: S.from, to: S.to }; Object.assign(S, patch); try { return qs(0); } finally { Object.assign(S, o); } };
+function warm() {
+  clearTimeout(warmT);
+  if (LDB.ready) return;
+  if (navigator.connection?.saveData || document.hidden) return;
+  warmT = setTimeout(async () => {
+    const g = gen, day = iso(new Date()), jobs = [];
+    if (S.range >= 0) {
+      RLAB.forEach((_, i) => { if (i != S.range) jobs.push({ range: i }); });
+      DIRS.forEach(([v]) => { if (v != S.dir) jobs.push({ dir: v }); });
+    }
+    for (const j of jobs) {
+      if (g !== gen || document.hidden) return;
+      const q = qsWith(j), key = 'tx:' + q;
+      if (cache.get(key)?.day == day) continue;
+      try { const d = await api('/api/transactions?' + q); if (g !== gen) return; keepTx(key, d); } catch { return; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }, 2500);
+}
+
 async function onNew(tid) {
   const old = maxId;
   await refreshTop(); loadAgg();
@@ -708,23 +1005,41 @@ function openTx(t) {
   backTo = document.activeElement;
   const inn = t.dir == 'in';
   const res = (x) => (!x ? 'Đang chờ…' : x.skipped ? 'Bỏ qua: ' + x.skipped : x.error ? 'Lỗi: ' + x.error : `Thành công ${x.sent || 0}/${x.total || 0}` + (x.failed?.length ? ' — ' + x.failed.map((z) => z.error || z.http).join('; ') : ''));
-  $('dr').innerHTML = `<div class="head"><b>${inn ? 'Tiền vào' : 'Tiền ra'} · #${t.id}</b><button class="ib" id="x" aria-label="Đóng">${ic('x')}</button></div>
-  <div class="big amt ${t.dir}"><span class="sens">${inn ? '+' : '−'}${f(t.amount)}</span> <small>VND</small></div>
-  <div class="kv"><span>Ngân hàng</span><b class="bnk">${logoOf(t.bank) ? `<img class="bl" src="${esc(logoOf(t.bank))}" alt="" referrerpolicy="no-referrer">` : ''}${esc(t.bank)}</b><span>Thời gian</span><b>${new Date(t.created_at).toLocaleString('vi-VN', { timeZone: VN })}</b>
-  <span class="${t.balance == null ? '' : 'bal'}">Số dư sau GD</span><b class="${t.balance == null ? '' : 'bal'}">${t.balance == null ? '—' : f(t.balance) + ' VND'}</b><span>Tài khoản</span><b>${esc(t.account || '—')}</b><span>Thiết bị</span><b>${esc(t.device || '—')}</b>
-  <span>Nội dung</span><b class="sens">${esc(t.content || '—')}</b><span>Telegram</span><b>${esc(res(t.tg))}</b></div>
+  const lg = logoOf(t.bank), st = tgState(t), dev = t.device && t.device !== t.bank;
+  $('dr').innerHTML = `<div class="dh"><span class="lgo">${lg ? `<img src="${esc(lg)}" alt="" referrerpolicy="no-referrer">` : esc(ini(t.bank || '?'))}</span><div><b>${esc(t.bank)}</b><small>Mã giao dịch #${t.id}</small></div><button class="ib" id="x" aria-label="Đóng">${ic('x')}</button></div>
+  <div class="hero ${t.dir}"><span class="tagd">${ic(inn ? 'in' : 'out')}${inn ? 'Tiền vào' : 'Tiền ra'}</span><div class="amt2 sens">${inn ? '+' : '−'}${f(t.amount)}<small>VND</small></div><time>${vnTime(t.created_at)}</time></div>
+  <div class="info">
+    ${t.account ? `<div><span>Tài khoản</span><b>${esc(t.account)}</b></div>` : ''}
+    ${t.balance != null ? `<div><span class="bal">Số dư sau GD</span><b class="bal sens">${f(t.balance)} VND</b></div>` : ''}
+    ${dev ? `<div><span>Thiết bị</span><b>${esc(t.device)}</b></div>` : ''}
+    <div><span>Telegram</span><b><span class="pill ${st[0]}">${ic(st[1])}${esc(res(t.tg))}</span></b></div>
+    <div class="ct"><span>Nội dung</span><b class="sens">${esc(t.content || '—')}</b></div>
+  </div>
   <button type="button" class="swrow${t.logged ? ' on' : ''}" id="lgtx" data-id="${t.id}" role="switch" aria-checked="${!!t.logged}"><span>Đã ghi thu chi</span><i class="sw"></i></button>
-  <small class="lab">Thông báo gốc</small><pre class="sens">${esc(t.raw)}</pre>
-  <div class="btns"><button class="btn pri" id="rs">${ic('send')}Gửi lại</button><button class="btn" id="cp">${ic('copy')}Sao chép gốc</button><button class="btn danger" id="del">${ic('trash')}Xóa</button></div>`;
+  <details class="raw"><summary>Thông báo gốc${ic('chev')}</summary><pre class="sens">${esc(t.raw)}</pre></details>
+  <button class="btn pri cpi" id="img">${ic('copy')}Sao chép ảnh</button>
+  <div class="acts"><button id="rs">${ic('send')}<span>Gửi lại</span></button><button id="rp">${ic('refresh')}<span>Đọc lại</span></button><button id="cp">${ic('doc')}<span>Sao chép gốc</span></button><button class="dl" id="del">${ic('trash')}<span>Xóa</span></button></div>`;
   $('dr').classList.add('on'); $('ov').classList.add('on'); document.body.classList.add('lock');
   $('x').onclick = closeTx; $('x').focus({ preventScroll: true });
   $('lgtx').onclick = () => setLogged(Number(t.id), undefined, t);
   $('cp').onclick = () => copyText(t.raw);
+  $('img').onclick = () => copyTxImage(t, $('img'));
   $('del').onclick = async () => {
     if (!(await ask({ title: `Xóa giao dịch #${t.id}?`, body: `${inn ? '+' : '−'}${money(t.amount)} · ${t.bank}. Không hoàn tác được.`, ok: 'Xóa', danger: true }))) return;
     $('del').disabled = true;
-    try { await api('/api/purge', { method: 'POST', body: JSON.stringify({ what: 'tx', id: t.id, confirm: true }) }); cache.drop(); toast('Đã xóa giao dịch #' + t.id); closeTx(); reload(); loadAgg(); }
+    try { await api('/api/purge', { method: 'POST', body: JSON.stringify({ what: 'tx', id: t.id, confirm: true }) }); localDrop([t.id]); cache.drop(); toast('Đã xóa giao dịch #' + t.id); closeTx(); reload(); loadAgg(); }
     catch (e) { toast('Xóa thất bại: ' + e.message, 'err'); $('del').disabled = false; }
+  };
+  $('rp').onclick = async () => {
+    const btn = $('rp');
+    btn.disabled = $('rs').disabled = true;
+    try {
+      const r = await api('/api/notify-test', { method: 'POST', body: JSON.stringify({ id: t.id, reparse: true }) });
+      if (!r.tx) throw new Error('server chưa cập nhật handler.js');
+      toast('Đã đọc lại');
+      cache.drop(); reload(); loadAgg();
+      if (btn.isConnected && $('dr').classList.contains('on')) { const back = backTo; openTx(r.tx); backTo = back; }
+    } catch (e) { toast('Đọc lại thất bại: ' + e.message, 'err'); btn.disabled = $('rs').disabled = false; }
   };
   $('rs').onclick = async () => {
     $('rs').disabled = true;
@@ -740,14 +1055,14 @@ const VARS = ['icon', 'title', 'sign', 'amount', 'balance', 'bank', 'account', '
 const DEF_TPL = '{icon} <b>{sign}{amount} ₫</b>  ·  {title}  {badge}\n🏦 {bank_acc}\n💳 Số dư: <b>{balance}</b>\n<blockquote>{content}</blockquote>\n🕒 {time}  ·  #{id}\n{bank_tag}  {dir_tag}';
 const SETTABS = [['tg', 'Telegram'], ['tpl', 'Mẫu tin nhắn'], ['store', 'Lưu trữ']];
 const SEC = {
-  tg: ['tg_enabled', 'chat_ids', 'show'],
+  tg: ['tg_enabled', 'show'],
   tpl: ['template'],
 };
 const SEC_L = Object.fromEntries(SETTABS.map(([k, l]) => [k, l]));
 let C = null, C0 = null;
 
 const norm = (c) => ({
-  tg_enabled: c.tg_enabled !== false, chat_ids: (c.chat_ids || []).map(String),
+  tg_enabled: c.tg_enabled !== false,
   show: Object.fromEntries(SHOW.map((k) => [k, c.show?.[k] !== false])),
   template: c.template || DEF_TPL,
 });
@@ -769,7 +1084,6 @@ function showPane(s) {
   if (s == 'tpl') preview();
 }
 
-const TG = {};
 function setC(k, v) { if (!C) return; C[k] = v; drawSetTabs(); }
 function drawShow() {
   $('t_show').innerHTML = SHOW.map((k) => `<button class="tile${C?.show[k] ? ' on' : ''}" data-k="${k}">${C?.show[k] ? ic('check') : ''}${SHOW_L[k]}</button>`).join('');
@@ -777,7 +1091,6 @@ function drawShow() {
 function paint() {
   $('tpl').value = C.template;
   document.querySelectorAll('#set .swrow').forEach((el) => { const on = !!C[el.dataset.k]; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); });
-  TG.chat_ids.set(C.chat_ids);
   drawShow(); drawSetTabs(); preview();
 }
 async function preview() {
@@ -790,16 +1103,15 @@ const cfgBody = () => clone(C);
 async function saveCfg() {
   $('save').disabled = true;
   try {
-    const body = cfgBody(), c = await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
-    const bad = body.chat_ids.length - c.chat_ids.length;
-    fillCfg(c); bad > 0 ? toast(`Đã lưu — bỏ ${bad} Chat ID sai định dạng`, 'err') : toast('Đã lưu cài đặt');
+    const c = await api('/api/settings', { method: 'PUT', body: JSON.stringify(cfgBody()) });
+    fillCfg(c); toast('Đã lưu cài đặt');
   } catch (e) { if (e.message != '401') toast('Lưu thất bại: ' + e.message, 'err'); } finally { $('save').disabled = false; }
 }
 async function testTg(b) {
   b.disabled = true;
   try {
     if (!cfgLoaded) await loadCfg();
-    const g = (await api('/api/notify-test', { method: 'POST', body: JSON.stringify({ override: { chat_ids: C.chat_ids, tg_enabled: C.tg_enabled, template: C.template, show: C.show } }) })).tg || {};
+    const g = (await api('/api/notify-test', { method: 'POST', body: JSON.stringify({ override: { tg_enabled: C.tg_enabled, template: C.template, show: C.show } }) })).tg || {};
     if (g.skipped) toast(g.skipped, 'info');
     else if (g.failed?.length) toast(g.failed.map((x) => `${x.chat_id}: ${x.error}`).join('; '), 'err');
     else toast(`Đã gửi tới ${g.sent} chat`);
@@ -832,7 +1144,7 @@ async function doPurge(body, mk, label) {
     if (!count) return toast('Không có gì để xóa', 'info');
     if (!(await ask(mk(count)))) return;
     const r = await api('/api/purge', { method: 'POST', body: JSON.stringify({ ...body, confirm: true }) });
-    cache.drop(); toast(`Đã xóa ${f(r.deleted)} ${label}`); loadStore(); if (body.what == 'fail') loadFails(); if (body.what == 'tx') { reload(); loadAgg(); }
+    cache.drop(); toast(`Đã xóa ${f(r.deleted)} ${label}`); loadStore(); if (body.what == 'fail') loadFails(); if (body.what == 'tx') { syncLocal().catch(() => {}).then(() => { reload(); loadAgg(); }); }
   } catch (e) { if (e.message != '401') toast('Thất bại: ' + e.message, 'err'); }
 }
 const PURGE_TILES = [[1, 'Hôm qua'], [3, '3 ngày trước'], [7, '7 ngày trước'], [30, '30 ngày trước']];
@@ -856,15 +1168,19 @@ function wireStore() {
   $('vac').onclick = async () => { $('vac').disabled = true; try { await api('/api/purge', { method: 'POST', body: JSON.stringify({ what: 'vacuum' }) }); toast('Đã thu hồi dung lượng'); loadStore(); } catch (e) { if (e.message != '401') toast(e.message, 'err'); } finally { $('vac').disabled = false; } };
 }
 
-let failRows = [], failTotal = 0;
-const FKINDS = [['', 'Tất cả'], ['fail', 'Cần xử lý'], ['skip', 'Không phải GD']];
-function drawFailTiles() { $('t_fail').innerHTML = FKINDS.map(([k, l]) => `<button class="tile${failKind == k ? ' on' : ''}" data-k="${k}">${l}</button>`).join(''); }
+let failRows = [], failTotal = 0, failBank = '', failBanks = [];
+const FKINDS = [['', 'Tất cả'], ['fail', 'Cần xử lý'], ['skip', 'Đã bỏ qua']];
+function drawFailTiles() {
+  $('t_fail').innerHTML = FKINDS.map(([k, l]) => `<button class="tile${failKind == k ? ' on' : ''}" data-k="${k}">${l}</button>`).join('');
+  const all = failBanks.reduce((a, x) => a + x.n, 0);
+  $('t_failb').innerHTML = failBanks.length > 1 || failBank ? [{ bank: '', n: all }, ...failBanks].map((x) => `<button class="tile${failBank == x.bank ? ' on' : ''}" data-b="${esc(x.bank)}">${x.bank ? `<i class="dot" style="--bd:${bcol(x.bank)}"></i>${esc(x.bank)}` : 'Mọi ứng dụng'}<span class="cn">${x.n}</span></button>`).join('') : '';
+}
 function setFailBadge(n) { n = Number(n || 0); const b = $('failn'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); }
 const when = (d) => new Date(d).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: VN });
 function drawFails() {
   $('fail_all').disabled = $('fail_clear').disabled = !failTotal;
   if (!failRows.length) { $('faillist').innerHTML = '<div class="empty" style="grid-column:1/-1">Không có tin nào ở mục này</div>'; return; }
-  $('faillist').innerHTML = failRows.map((x) => `<article class="fail" data-id="${x.id}">
+  $('faillist').innerHTML = failRows.map((x) => `<article class="fail" data-id="${x.id}" tabindex="0" role="button" aria-label="Xem chi tiết thông báo">
     <div class="fh"><b><i class="dot" style="--bd:${bcol(x.bank)}"></i>${esc(x.bank)}</b><span>${esc(x.device || 'Không rõ thiết bị')} · ${when(x.created_at)}</span></div>
     <pre class="sens">${esc(x.raw)}</pre><div class="why${x.kind == 'fail' ? ' bad' : ''}">${x.kind == 'fail' ? 'Cần xử lý' : 'Không phải giao dịch'}${x.why ? ' · ' + esc(x.why) : ''}</div><div class="fnote"></div>
     <div class="btns"><button class="btn pri sm" data-a="retry">Thử đọc lại</button><button class="btn sm" data-a="copy">Sao chép</button><button class="btn danger sm" data-a="del">Xóa</button></div></article>`).join('')
@@ -872,10 +1188,10 @@ function drawFails() {
 }
 async function loadFails() {
   drawFailTiles();
-  const kind = failKind, key = 'fail:' + kind;
-  const show = (d) => { failRows = d.rows; failTotal = d.total; setFailBadge(d.counts.fail); drawFails(); };
+  const kind = failKind, bank = failBank, key = 'fail:' + kind + ':' + bank;
+  const show = (d) => { failRows = d.rows; failTotal = d.total; failBanks = d.banks || []; setFailBadge(d.counts.fail); if (failBank && !failBanks.some((x) => x.bank == failBank)) { failBank = ''; return loadFails(); } drawFailTiles(); drawFails(); };
   const c = cache.get(key); if (c) show(c);
-  try { const d = await api('/api/fails?kind=' + kind); cache.set(key, d); if (kind == failKind) show(d); }
+  try { const d = await api('/api/fails?kind=' + kind + '&bank=' + encodeURIComponent(bank)); cache.set(key, d); if (kind == failKind && bank == failBank) show(d); }
   catch (e) { if (e.message != '401' && !c) $('faillist').innerHTML = `<div class="empty" style="grid-column:1/-1">Không tải được danh sách<br><small>${esc(e.message)}</small></div>`; }
 }
 function dropFail(id) {
@@ -884,12 +1200,45 @@ function dropFail(id) {
   if (x?.kind == 'fail') setFailBadge((parseInt($('failn').textContent) || 1) - 1);
   drawFails();
 }
+function openFail(x) {
+  backTo = document.activeElement;
+  const bad = x.kind == 'fail', lg = logoOf(x.bank);
+  $('dr').innerHTML = `<div class="head"><b>${bad ? 'Cần xử lý' : 'Không phải giao dịch'} · #${x.id}</b><button class="ib" id="x" aria-label="Đóng">${ic('x')}</button></div>
+  <div class="kv"><span>Ứng dụng</span><b class="bnk">${lg ? `<img class="bl" src="${esc(lg)}" alt="" referrerpolicy="no-referrer">` : ''}${esc(x.bank)}</b><span>Thiết bị</span><b>${esc(x.device || 'Không rõ')}</b><span>Thời gian</span><b>${new Date(x.created_at).toLocaleString('vi-VN', { timeZone: VN })}</b><span>Lý do</span><b>${esc(x.why || (bad ? 'Chưa đọc được' : 'Không phải giao dịch'))}</b></div>
+  <small class="lab">Thông báo gốc</small><pre class="sens">${esc(x.raw)}</pre><div class="fnote" id="fdn"></div>
+  <div class="btns"><button class="btn pri" id="frt">${ic('refresh')}Thử đọc lại</button><button class="btn" id="fcp">${ic('copy')}Sao chép</button><button class="btn danger" id="fdl">${ic('trash')}Xóa</button></div>`;
+  $('dr').classList.add('on'); $('ov').classList.add('on'); document.body.classList.add('lock');
+  $('x').onclick = closeTx; $('x').focus({ preventScroll: true });
+  $('fcp').onclick = () => copyText(x.raw);
+  $('fdl').onclick = async () => {
+    if (!(await ask({ title: 'Xóa tin này?', body: 'Không hoàn tác được.', ok: 'Xóa', danger: true }))) return;
+    $('fdl').disabled = true;
+    try { await post({ action: 'delete', id: x.id }); cache.drop(); closeTx(); dropFail(x.id); toast('Đã xóa'); } catch (err) { if (err.message != '401') toast('Xóa thất bại: ' + err.message, 'err'); $('fdl').disabled = false; }
+  };
+  $('frt').onclick = async () => {
+    if (retryAllBusy) return toast('Đang đọc lại tất cả, vui lòng chờ', 'info');
+    const btn = $('frt'); btn.disabled = true; btn.textContent = 'Đang đọc…';
+    try {
+      const r = await post({ action: 'retry', id: x.id }), z = r.results[0] || {};
+      cache.drop();
+      if (z.ok) { toast(`Đã đọc: ${z.dir == 'in' ? '+' : '−'}${money(z.amount)} · ${z.bank}`); closeTx(); dropFail(x.id); reload(); loadAgg(); return; }
+      $('fdn').textContent = z.error ? 'Lỗi: ' + z.error : z.skip ? 'Không phải giao dịch' + (z.why ? ' (' + z.why + ')' : '') : 'Vẫn chưa đọc được' + (r.ai ? '' : ' — máy chủ chưa có AI_API_KEY');
+    } catch (err) {
+      if (/không còn trong danh sách/.test(err.message)) { toast('Tin này đã được xử lý xong', 'info'); closeTx(); dropFail(x.id); loadFails(); reload(); loadAgg(); return; }
+      if (err.message != '401') $('fdn').textContent = 'Thử lại thất bại: ' + err.message;
+    }
+    btn.disabled = false; btn.innerHTML = ic('refresh') + 'Thử đọc lại';
+  };
+}
 const post = (body) => api('/api/fails', { method: 'POST', body: JSON.stringify(body) });
 let retryAllBusy = false;
 function wireFails() {
   $('t_fail').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; failKind = b.dataset.k; $('fail_msg').textContent = ''; loadFails(); };
+  $('t_failb').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; failBank = b.dataset.b || ''; $('fail_msg').textContent = ''; drawFailTiles(); loadFails(); };
+  $('faillist').onkeydown = (e) => { if ((e.key == 'Enter' || e.key == ' ') && e.target.classList?.contains('fail')) { e.preventDefault(); e.target.click(); } };
   $('faillist').onclick = async (e) => {
-    const btn = e.target.closest('button[data-a]'); if (!btn) return;
+    const btn = e.target.closest('button[data-a]');
+    if (!btn) { const c = e.target.closest('.fail'); const x = c && failRows.find((r) => Number(r.id) == Number(c.dataset.id)); if (x) openFail(x); return; }
     const card = btn.closest('.fail'), id = Number(card.dataset.id), a = btn.dataset.a, x = failRows.find((r) => Number(r.id) == id);
     if (a == 'copy') return copyText(x.raw);
     if (a == 'del') {
@@ -916,54 +1265,62 @@ function wireFails() {
     try {
       for (let i = 0; i < 100; i++) {
         $('fail_msg').textContent = `Đang đọc lại… đã được ${ok}`;
-        const prev = after, r = await post({ action: 'retry', all: true, after, kind: failKind }); ok += r.saved; bad += r.failed; after = r.next; if (!r.more || !r.results?.length || after <= prev) break;
+        const prev = after, r = await post({ action: 'retry', all: true, after, kind: failKind, bank: failBank }); ok += r.saved; bad += r.failed; after = r.next; if (!r.more || !r.results?.length || after <= prev) break;
       }
       $('fail_msg').textContent = `Đọc lại được ${ok} tin, vẫn lỗi ${bad} tin`;
     } catch (err) { if (err.message != '401') toast(err.message, 'err'); }
     finally { retryAllBusy = false; cache.drop(); }
     await loadFails(); if (ok) { reload(); loadAgg(); }
   };
-  $('fail_clear').onclick = () => doPurge({ what: 'fail', kind: failKind }, (n) => ({ title: `Xóa ${f(n)} tin chưa đọc được?`, body: 'Không hoàn tác được.', ok: 'Xóa', danger: true }), 'tin');
+  $('fail_clear').onclick = () => doPurge({ what: 'fail', kind: failKind, bank: failBank }, (n) => ({ title: `Xóa ${f(n)} thông báo${failBank ? ' của ' + failBank : ''}?`, body: 'Không hoàn tác được.', ok: 'Xóa', danger: true }), 'thông báo');
 }
 
 const CSV_H = ['ID', 'Thời gian', 'Ngân hàng', 'Chiều', 'Số tiền', 'Số dư', 'Tài khoản', 'Nội dung'];
 const csvCell = (v) => { const x = String(v ?? ''); return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+function downloadCsv(all) {
+  if (!all.length) return toast('Không có giao dịch để xuất', 'info');
+  const lines = [CSV_H.join(',')].concat(all.map((t) => [t.id, new Date(t.created_at).toLocaleString('sv-SE', { timeZone: VN }), t.bank, t.dir == 'in' ? 'Thu' : 'Chi', t.amount, t.balance, t.account, t.content].map(csvCell).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `giao-dich-${iso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`Đã xuất ${f(all.length)} giao dịch`);
+}
 async function exportCsv() {
   const b = $('csv'); b.disabled = true;
   try {
     const all = []; let off = 0;
     for (let i = 0; i < 100; i++) {
-      const d = await api('/api/transactions?' + qs(off, 500));
+      const d = await txApi(String(qs(off, 500)));
       all.push(...d.rows); off += d.rows.length;
       if (!d.has_more || !d.rows.length) break;
     }
-    if (!all.length) return toast('Không có giao dịch để xuất', 'info');
-    const lines = [CSV_H.join(',')].concat(all.map((t) => [t.id, new Date(t.created_at).toLocaleString('sv-SE', { timeZone: VN }), t.bank, t.dir == 'in' ? 'Thu' : 'Chi', t.amount, t.balance, t.account, t.content].map(csvCell).join(',')));
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = `giao-dich-${iso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(`Đã xuất ${f(all.length)} giao dịch`);
+    downloadCsv(all);
   } catch (e) { if (e.message != '401') toast('Xuất CSV thất bại: ' + e.message, 'err'); }
   finally { b.disabled = false; }
 }
+function applyTheme() {
+  const dark = P.theme != 'light';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', dark ? 'dark' : 'light');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#121a2e' : '#f2f4fb');
+}
+function toggleTheme() { P.theme = P.theme == 'light' ? 'dark' : 'light'; savePrefs(); applyTheme(); applyPrefs(); toast(P.theme == 'light' ? 'Đã chuyển sang giao diện sáng' : 'Đã chuyển sang giao diện tối', 'info'); }
 function togglePriv() {
   P.priv = !P.priv; applyPrefs();
   toast(P.priv ? 'Đã ẩn số dư' : 'Đã hiện số dư', 'info');
 }
 function showKeys() {
   const w = $('dlg');
-  w.innerHTML = `<div class="dlg-card" role="dialog" aria-modal="true"><h3>Phím tắt</h3><dl class="keys"><dt><kbd>/</kbd></dt><dd>Tìm giao dịch</dd><dt><kbd>S</kbd></dt><dd>Hiện / ẩn số dư</dd><dt><kbd>R</kbd></dt><dd>Tải lại dữ liệu</dd><dt><kbd>1–7</kbd></dt><dd>Mở mục trong menu</dd><dt><kbd>Ctrl</kbd> + <kbd>?</kbd></dt><dd>Mở danh sách phím tắt</dd><dt><kbd>Esc</kbd></dt><dd>Đóng cửa sổ</dd></dl><div class="row end"><button class="btn pri" id="dlg_ok">Đã hiểu</button></div></div>`;
+  w.innerHTML = `<div class="dlg-card" role="dialog" aria-modal="true"><h3>Phím tắt</h3><dl class="keys"><dt><kbd>/</kbd></dt><dd>Tìm giao dịch</dd><dt><kbd>S</kbd></dt><dd>Hiện / ẩn số dư</dd><dt><kbd>R</kbd></dt><dd>Tải lại dữ liệu</dd><dt><kbd>1–7</kbd></dt><dd>Mở mục trong menu</dd><dt><kbd>A</kbd> <kbd>D</kbd> <kbd>Y</kbd> <kbd>W</kbd> <kbd>L</kbd> <kbd>M</kbd></dt><dd>Tất cả · Hôm nay · Hôm qua · 7 ngày · 30 ngày · Tháng này</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Khoảng thời gian trước / sau</dd><dt><kbd>I</kbd> <kbd>O</kbd></dt><dd>Lọc tiền vào / tiền ra (bấm lại để bỏ)</dd><dt><kbd>B</kbd></dt><dd>Chọn ngân hàng</dd><dt><kbd>V</kbd></dt><dd>Bật / tắt âm thanh nút</dd><dt><kbd>U</kbd></dt><dd>Chỉ hiện giao dịch chưa ghi thu chi</dd><dt><kbd>T</kbd></dt><dd>Đổi giao diện sáng / tối</dd><dt>Shift + nhấp · giữ</dt><dd>Chọn nhiều giao dịch</dd><dt><kbd>Ctrl</kbd> + <kbd>?</kbd></dt><dd>Mở danh sách phím tắt</dd><dt><kbd>Esc</kbd></dt><dd>Đóng cửa sổ</dd></dl><div class="row end"><button class="btn pri" id="dlg_ok">Đã hiểu</button></div></div>`;
   w.classList.add('on'); $('dlg_ok').onclick = () => closeDlg(false); $('dlg_ok').focus();
 }
 function refreshAll() {
   const b = $('refresh'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
-  reload(); loadAgg(); if (tabNow == 'fail') loadFails();
+  (LDB.ready ? syncLocal().catch(() => {}) : Promise.resolve()).then(reload); loadAgg(); if (tabNow == 'fail') loadFails();
 }
 
 function wireSettings() {
-  TG.chat_ids = Tags($('tg_chat'), { ph: 'Chat ID hoặc @kênh', onChange: (v) => setC('chat_ids', v) });
-
   $('set').addEventListener('input', (e) => {
     const el = e.target;
     if (!C) return;
@@ -1014,7 +1371,8 @@ function wire() {
   $('nav').onclick = (e) => {
     const b = e.target.closest('.nv'); if (!b) return;
     if (b.dataset.b !== undefined) { document.body.classList.remove('navopen'); S.bank = b.dataset.b; ddBank.set(S.bank); tab('tx'); return void reload(); }
-    if (b.dataset.dir !== undefined) { document.body.classList.remove('navopen'); S.dir = b.dataset.dir; if (!S.dir) { S.bank = ''; ddBank.set(''); } tab('tx'); return void reload(); }
+    if (b.dataset.logged !== undefined) { document.body.classList.remove('navopen'); S.logged = S.logged ? '' : 'no'; S.dir = ''; S.bank = ''; ddBank.set(''); tab('tx'); return void reload(); }
+    if (b.dataset.dir !== undefined) { document.body.classList.remove('navopen'); S.logged = ''; S.dir = b.dataset.dir; if (!S.dir) { S.bank = ''; ddBank.set(''); } tab('tx'); return void reload(); }
     if (b.dataset.tab) { document.body.classList.remove('navopen'); return tab(b.dataset.tab); }
     if (b.dataset.set) { document.body.classList.remove('navopen'); P.sset = b.dataset.set; tab('set'); }
   };
@@ -1026,25 +1384,48 @@ function wire() {
   $('logout').onclick = logout;
   $('notif').onclick = toggleNotif;
   $('install').onclick = installApp;
+  $('snd').onclick = toggleClick;
+  $('theme').onclick = toggleTheme;
   $('bell').onclick = async () => {
     if (!(await ask({ title: P.sound ? 'Tắt chuông?' : 'Bật chuông?', body: P.sound ? 'Giao dịch mới sẽ không phát tiếng.' : 'Phát tiếng chuông khi có giao dịch mới.', ok: P.sound ? 'Tắt' : 'Bật' }))) return;
     P.sound = !P.sound; savePrefs(); applyPrefs(); toast(P.sound ? 'Đã bật chuông khi có giao dịch mới' : 'Đã tắt chuông', 'info'); if (P.sound) beep(); };
   $('t_range').onclick = (e) => { const b = e.target.closest('.tile'); if (!b) return; S.range = +b.dataset.v; S.from = S.to = ''; dpFrom.set(''); dpTo.set(''); P.range = S.range; savePrefs(); reload(); };
   $('t_dir').onclick = (e) => { const b = e.target.closest('.tile'); if (!b) return; S.dir = b.dataset.v; reload(); };
   let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(reload, 300); };
+  let lp = 0, lpFired = false, lpX = 0, lpY = 0;
+  const lpStop = () => { clearTimeout(lp); lp = 0; };
+  $('list').addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || e.target.closest('.chk')) return;
+    const el = e.target.closest('.tx'); if (!el) return;
+    lpFired = false; lpX = e.clientX; lpY = e.clientY; lpStop();
+    lp = setTimeout(() => { lp = 0; lpFired = true; toggleSel(+el.dataset.i); navigator.vibrate?.(15); }, 480);
+  });
+  $('list').addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpStop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('list').addEventListener(ev, lpStop));
+  $('list').addEventListener('contextmenu', (e) => { if (lpFired || SEL.size) e.preventDefault(); });
   $('list').onclick = (e) => {
+    if (lpFired) { lpFired = false; return; }
     const c = e.target.closest('.chk');
     if (c) return void setLogged(Number(c.dataset.lg));
-    const el = e.target.closest('.tx'); if (el) openTx(rows[+el.dataset.i]);
+    const el = e.target.closest('.tx'); if (!el) return;
+    const i = +el.dataset.i;
+    if (e.shiftKey || e.ctrlKey || e.metaKey || SEL.size) { e.preventDefault(); return void toggleSel(i, e.shiftKey); }
+    openTx(rows[i]);
   };
   $('list').onkeydown = (e) => {
-    if ((e.key != 'Enter' && e.key != ' ') || !e.target.classList.contains('tx')) return;
-    e.preventDefault(); openTx(rows[+e.target.dataset.i]);
+    if (!e.target.classList.contains('tx')) return;
+    if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); if (SEL.size || e.shiftKey) toggleSel(+e.target.dataset.i); else openTx(rows[+e.target.dataset.i]); }
   };
+  $('sel_x').onclick = clearSel;
+  $('sel_all').onclick = () => { rows.forEach((t) => SEL.add(Number(t.id))); drawSel(); };
+  $('sel_on').onclick = () => bulkLog(true);
+  $('sel_off').onclick = () => bulkLog(false);
+  $('sel_csv').onclick = () => downloadCsv(selRows());
+  $('sel_del').onclick = bulkDel;
   $('more').onclick = async () => { $('more').disabled = true; try { await fetchPage(true); } finally { $('more').disabled = false; } };
   $('ov').onclick = closeTx;
   document.addEventListener('keydown', (e) => {
-    if (e.key == 'Escape') { if ($('dlg').classList.contains('on')) closeDlg(false); else if (document.body.classList.contains('navopen')) document.body.classList.remove('navopen'); else closeTx(); }
+    if (e.key == 'Escape') { if ($('dlg').classList.contains('on')) closeDlg(false); else if (document.body.classList.contains('navopen')) document.body.classList.remove('navopen'); else if ($('dr').classList.contains('on')) closeTx(); else if (SEL.size) clearSel(); }
     if (e.key == 'Enter' && dlgRes) { const ok = $('dlg_ok'); if (ok && !ok.disabled && document.activeElement?.id == 'dlg_in') ok.click(); }
   });
 }
@@ -1055,24 +1436,35 @@ document.addEventListener('keydown', (e) => {
   if (e.target.matches?.('input,textarea,select,[contenteditable]')) return;
   if (e.key == '/') { e.preventDefault(); tab('tx'); setTimeout(() => $('q').focus(), 80); }
   else if (e.key == 's' || e.key == 'S') togglePriv();
+  else if (e.key.toLowerCase() == 'u') { if (tabNow != 'tx') tab('tx'); S.logged = S.logged ? '' : 'no'; S.dir = ''; S.bank = ''; ddBank.set(''); reload(); }
+  else if (e.key.toLowerCase() == 't') toggleTheme();
+  else if (e.key.toLowerCase() == 'v') toggleClick();
+  else if (e.key.toLowerCase() in RKEY) { const i = RKEY[e.key.toLowerCase()]; if (tabNow != 'tx') tab('tx'); S.range = i; S.from = S.to = ''; dpFrom.set(''); dpTo.set(''); P.range = i; savePrefs(); reload(); }
+  else if (e.key == ']' || e.key == '[') { if (tabNow != 'tx') tab('tx'); const n = RLAB.length, i = ((S.range < 0 ? 0 : S.range) + (e.key == ']' ? 1 : n - 1)) % n; S.range = i; S.from = S.to = ''; dpFrom.set(''); dpTo.set(''); P.range = i; savePrefs(); reload(); }
+  else if (e.key.toLowerCase() == 'i' || e.key.toLowerCase() == 'o') { const d = e.key.toLowerCase() == 'i' ? 'in' : 'out'; if (tabNow != 'tx') tab('tx'); S.dir = S.dir == d ? '' : d; reload(); }
+  else if (e.key.toLowerCase() == 'b') { if (tabNow != 'tx') tab('tx'); e.preventDefault(); $('dd_bank').querySelector('.dd-b')?.click(); }
   else if (e.key == 'r' || e.key == 'R') refreshAll();
   else if (/^[1-7]$/.test(e.key)) [...document.querySelectorAll('#nav .nv')].find((b) => b.querySelector('kbd')?.textContent == e.key.toUpperCase())?.click();
   else if (e.key == '?') showKeys();
 });
 
 function start() {
-  S.range = RANGES[P.range] ? P.range : 0; S.bank = ''; S.dir = ''; ddBank.set('');
+  S.range = RANGES[P.range] ? P.range : 0; S.bank = ''; S.dir = ''; S.logged = ''; ddBank.set('');
   S.from = S.to = ''; dpFrom.set(''); dpTo.set(''); syncUI();
   seen = null; day = '';
   const a = cache.get('agg'); if (a) { aggRows = a; aggOk = true; drawMonth(); }
-  loadBanks(); reload().then(connect); loadAgg();
+  loadBanks(); reload().then(connect); loadAgg(); localInit();
 }
 
-applyPrefs(); wire();
+applyTheme(); applyPrefs(); wire();
 try { $('un').value = localStorage.getItem('bn_user') || ''; } catch {}
 const showLoginScreen = () => { unveil(); $('app').classList.add('hide'); $('login').classList.remove('hide'); };
 async function boot(n = 0) {
-  if (!n && cache.fresh()) return enter();
+  if (!n) {
+    const last = lastAuth(), idle = Date.now() - last;
+    if (cache.fresh() || (last && idle < SESS)) return enter();
+    if (last) { cache.clear(); $('lgerr').textContent = ''; return showLoginScreen(); }
+  }
   if (!n) { $('login').classList.add('hide'); $('app').classList.add('hide'); }
   try {
     const r = await fetch('/api/state');
